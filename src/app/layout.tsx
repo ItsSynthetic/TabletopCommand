@@ -1,0 +1,31 @@
+import type { Metadata, Viewport } from 'next';
+import './globals.css';
+import { Navbar } from '@/components/Navbar';
+
+export const metadata: Metadata = {
+  title: 'Tabletop Command | Wargaming Companion, Rules Referee & Tournament Engine',
+  description:
+    'Production-grade tabletop companion and rules referee for Warhammer 40,000 (11th Ed) and StarCraft Tabletop Miniatures Game (TMG). Powered by grounded Gemini 2.5 Flash AI.',
+  manifest: '/manifest.json',
+};
+
+export const viewport: Viewport = {
+  themeColor: '#080c14',
+  width: 'device-width',
+  initialScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" className="dark">
+      <body className="bg-tactical-950 text-slate-100 antialiased selection:bg-amber-500 selection:text-black overflow-x-hidden">
+        <Navbar />
+        <main className="min-h-[calc(100vh-65px)] pb-12">{children}</main>
+      </body>
+    </html>
+  );
+}

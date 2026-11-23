@@ -1,0 +1,366 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  SavedArmy,
+  GameSystem,
+  UserAccount,
+  StarCraftFaction,
+  StarCraftUnit,
+  W40kUnit,
+} from '@/lib/types';
+import {
+  getCurrentUser,
+  getSavedArmies,
+  saveUserArmy,
+  deleteUserArmy,
+} from '@/lib/storage';
+import { StarCraftArmyCatalogPicker } from '@/components/starcraft/StarCraftArmyCatalogPicker';
+import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
+import { AuthModal } from '@/components/AuthModal';
+import {
+  Layers,
+  Plus,
+  Search,
+  Trash2,
+  Edit3,
+  Shield,
+  Radio,
+  User,
+  Bookmark,
+} from 'lucide-react';
+
+export default function MyArmiesPage() {
+  const router = useRouter();
+  const [user, setUser] = useState<UserAccount | null>(null);
+  const [armies, setArmies] = useState<SavedArmy[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filterSystem, setFilterSystem] = useState<'all' | GameSystem>('all');
+  const [showAuthModal, setShowAuthModal] = useState(false);
+
+  // Builder modal state
+  const [builderMode, setBuilderMode] = useState<'none' | 'starcraft_tmg' | 'w40k_11e'>('none');
+  const [editingArmy, setEditingArmy] = useState<SavedArmy | null>(null);
+  const [armyNameInput, setArmyNameInput] = useState('');
+  const [mineralCapInput, setMineralCapInput] = useState<number>(1000);
+
+  const reloadArmies = (activeUser: UserAccount | null) => {
+    setArmies(getSavedArmies(undefined, activeUser?.id));
+  };
+
+  useEffect(() => {
+    const u = getCurrentUser();
+    setUser(u);
+    reloadArmies(u);
+  }, []);
+
+  const filteredArmies = armies.filter((a) => {
+    if (filterSystem !== 'all' && a.gameSystem !== filterSystem) return false;
+    const q = searchQuery.toLowerCase().trim();
+    if (!q) return true;
+    const unitMatch =
+      (a.scUnits || []).some((u) => u.name.toLowerCase().includes(q)) ||
+      (a.w40kUnits || []).some((u) => u.name.toLowerCase().includes(q));
+    return (
+      a.name.toLowerCase().includes(q) ||
+      a.faction.toLowerCase().includes(q) ||
+      unitMatch
+    );
+  });
+
+  const handleSaveScArmy = (units: StarCraftUnit[], faction: StarCraftFaction) => {
+    const saved = saveUserArmy({
+      id: editingArmy?.id || `army_sc_${Date.now()}`,
+      userId: user?.id || 'guest',
+      name: armyNameInput.trim() || `${faction} Strike Force (${mineralCapInput} M)`,
+      gameSystem: 'starcraft_tmg',
+      faction,
+      cap: mineralCapInput,
+      scUnits: units,
+      createdAt: editingArmy?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    reloadArmies(user);
+    setBuilderMode('none');
+    setEditingArmy(null);
+    setArmyNameInput('');
+  };
+
+  const handleSaveW40kArmy = (units: W40kUnit[], name: string, faction: string) => {
+    saveUserArmy({
+      id: editingArmy?.id || `army_40k_${Date.now()}`,
+      userId: user?.id || 'guest',
+      name: armyNameInput.trim() || name || `${faction} Detachment`,
+      gameSystem: 'w40k_11e',
+      faction,
+      cap: 2000,
+      w40kUnits: units,
+      createdAt: editingArmy?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    reloadArmies(user);
+    setBuilderMode('none');
+    setEditingArmy(null);
+    setArmyNameInput('');
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirm('Delete this saved army composition?')) {
+      deleteUserArmy(id);
+      reloadArmies(user);
+    }
+  };
+
+  const handleStartEdit = (army: SavedArmy) => {
+    setEditingArmy(army);
+    setArmyNameInput(army.name);
+    setMineralCapInput(army.cap || 1000);
+    setBuilderMode(army.gameSystem);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-tactical-800 bg-tactical-950 p-6 sm:p-8 shadow-2xl">
+        <div>
+          <div className="flex items-center space-x-2 text-xs font-mono font-semibold text-cyan-400 uppercase tracking-widest mb-1.5">
+            <Layers className="h-4 w-4" />
+            <span>Commander Armory & Saved Lists</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-white">My Armies</h1>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            Build, customize, and save your army compositions so you can search and load them instantly when starting any match.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {!user && (
+            <button
+              onClick={() => setShowAuthModal(true)}
+              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-cyan-300 border border-cyan-500/30 text-xs font-bold"
+            >
+              <User className="h-4 w-4" />
+              <span>Sign In / Create Account</span>
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setEditingArmy(null);
+              setArmyNameInput('');
+              setMineralCapInput(1000);
+              setBuilderMode('starcraft_tmg');
+            }}
+            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-tactical-950 font-black text-xs shadow-lg shadow-cyan-500/20"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New StarCraft Army</span>
+          </button>
+          <button
+            onClick={() => {
+              setEditingArmy(null);
+              setArmyNameInput('');
+              setBuilderMode('w40k_11e');
+            }}
+            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-tactical-950 font-black text-xs shadow-lg shadow-amber-500/20"
+          >
+            <Plus className="h-4 w-4" />
+            <span>New 40k Army</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Active Army Builder View */}
+      {builderMode !== 'none' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-tactical-800 bg-tactical-950 p-4 flex flex-wrap items-end gap-4">
+            <div className="flex-1 min-w-[220px]">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                Saved Army Name
+              </label>
+              <input
+                type="text"
+                value={armyNameInput}
+                onChange={(e) => setArmyNameInput(e.target.value)}
+                placeholder="e.g. Raynor Goliath Mech (1000 M)"
+                className="w-full rounded-xl border border-tactical-700 bg-tactical-900 px-3.5 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              />
+            </div>
+
+            {builderMode === 'starcraft_tmg' && (
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Mineral Limit
+                </label>
+                <div className="flex items-center space-x-1.5">
+                  {[500, 1000, 1500, 2000].map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      onClick={() => setMineralCapInput(cap)}
+                      className={`px-2.5 py-2 rounded-xl text-xs font-mono font-bold border ${
+                        mineralCapInput === cap
+                          ? 'bg-cyan-500 text-tactical-950 border-cyan-400'
+                          : 'bg-tactical-900 text-slate-400 border-tactical-700 hover:text-white'
+                      }`}
+                    >
+                      {cap} M
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {builderMode === 'starcraft_tmg' ? (
+            <StarCraftArmyCatalogPicker
+              faction={(editingArmy?.faction as StarCraftFaction) || 'Terran'}
+              playerName={user?.displayName || 'Commander'}
+              currentUnits={editingArmy?.scUnits || []}
+              mineralCap={mineralCapInput}
+              onSaveRoster={handleSaveScArmy}
+              onCancel={() => {
+                setBuilderMode('none');
+                setEditingArmy(null);
+              }}
+            />
+          ) : (
+            <W40kRosterBuilder
+              currentUnits={editingArmy?.w40kUnits || []}
+              onSaveRoster={handleSaveW40kArmy}
+              onCancel={() => {
+                setBuilderMode('none');
+                setEditingArmy(null);
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Search & Filter Saved Armies */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-tactical-800 bg-tactical-950 p-4 shadow-xl">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search your saved armies by name, faction, or unit (e.g. Goliath, Stalker)..."
+            className="w-full rounded-xl border border-tactical-700 bg-tactical-900 pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex space-x-1.5 p-1 rounded-xl bg-tactical-900 border border-tactical-800 text-xs">
+          {(['all', 'starcraft_tmg', 'w40k_11e'] as const).map((sys) => (
+            <button
+              key={sys}
+              onClick={() => setFilterSystem(sys)}
+              className={`px-3 py-1.5 rounded-lg font-bold transition-all ${
+                filterSystem === sys
+                  ? 'bg-tactical-800 text-amber-400 border border-amber-500/30'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              {sys === 'all' ? 'All Systems' : sys === 'starcraft_tmg' ? 'StarCraft: TMG' : 'Warhammer 40k'}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Saved Armies Grid */}
+      {filteredArmies.length === 0 ? (
+        <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-12 text-center space-y-3">
+          <Bookmark className="h-10 w-10 text-slate-600 mx-auto" />
+          <h3 className="text-base font-bold text-white">No Saved Armies Yet</h3>
+          <p className="text-xs text-slate-400 max-w-md mx-auto">
+            Click <strong>New StarCraft Army</strong> or <strong>New 40k Army</strong> above to build and save your favorite rosters. You can select them instantly when starting any match!
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {filteredArmies.map((army) => {
+            const isSc = army.gameSystem === 'starcraft_tmg';
+            const totalCost = isSc
+              ? (army.scUnits || []).reduce((s, u) => s + u.mineralCost, 0)
+              : (army.w40kUnits || []).reduce((s, u) => s + u.points, 0);
+            const unitCount = isSc ? army.scUnits?.length || 0 : army.w40kUnits?.length || 0;
+
+            return (
+              <div
+                key={army.id}
+                className="p-5 rounded-3xl border border-tactical-800 bg-tactical-950 hover:border-tactical-700 transition-all shadow-xl flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span
+                      className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
+                        isSc
+                          ? 'border-cyan-500/40 bg-cyan-950/30 text-cyan-300'
+                          : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
+                      }`}
+                    >
+                      {isSc ? 'StarCraft: TMG' : 'Warhammer 40k 11th'}
+                    </span>
+                    <span className="font-mono text-xs font-bold text-slate-300">
+                      {totalCost} / {army.cap} {isSc ? 'M' : 'pts'}
+                    </span>
+                  </div>
+
+                  <h3 className="text-base font-bold text-white">{army.name}</h3>
+                  <p className="text-xs text-slate-400 mb-3">
+                    {army.faction} • {unitCount} {isSc ? 'Squads' : 'Units'}
+                  </p>
+
+                  <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                    {isSc &&
+                      (army.scUnits || []).map((u) => (
+                        <div key={u.id} className="text-[11px] text-slate-300 flex justify-between">
+                          <span className="truncate">{u.name}</span>
+                          <span className="font-mono text-cyan-400 shrink-0 ml-2">{u.mineralCost} M</span>
+                        </div>
+                      ))}
+                    {!isSc &&
+                      (army.w40kUnits || []).map((u) => (
+                        <div key={u.id} className="text-[11px] text-slate-300 flex justify-between">
+                          <span className="truncate">{u.name}</span>
+                          <span className="font-mono text-amber-400 shrink-0 ml-2">{u.points} pts</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 pt-3 border-t border-tactical-800 flex items-center justify-between">
+                  <button
+                    onClick={() => handleStartEdit(army)}
+                    className="flex items-center space-x-1 text-xs font-bold text-cyan-400 hover:text-cyan-300"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                    <span>Edit List</span>
+                  </button>
+
+                  <button
+                    onClick={() => handleDelete(army.id)}
+                    className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-tactical-900"
+                    title="Delete army"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {showAuthModal && (
+        <AuthModal
+          onClose={() => setShowAuthModal(false)}
+          onAuthChange={(u) => {
+            setUser(u);
+            reloadArmies(u);
+          }}
+        />
+      )}
+    </div>
+  );
+}

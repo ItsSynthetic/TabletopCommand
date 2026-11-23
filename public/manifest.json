@@ -1,0 +1,16 @@
+{
+  "name": "Tabletop Command",
+  "short_name": "TabletopCmd",
+  "description": "Dual-system tabletop wargaming companion, rules referee, and tournament engine.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#080c14",
+  "theme_color": "#080c14",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

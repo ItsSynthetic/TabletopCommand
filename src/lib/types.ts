@@ -1,0 +1,501 @@
+// Tabletop Command - Core TypeScript Types
+
+export type GameSystem = 'w40k_11e' | 'starcraft_tmg';
+export type DepthMode = 'guided' | 'scorekeeper' | 'quick_log';
+export type MatchStatus = 'lobby' | 'in_progress' | 'completed' | 'abandoned';
+export type PlayerIndex = 1 | 2;
+
+// ==========================================
+// WARHAMMER 40,000 (11th EDITION) TYPES
+// ==========================================
+
+export type W40kPhase = 'command' | 'movement' | 'shooting' | 'charge' | 'fight';
+export type W40kFightStep = 'fights_first' | 'remaining_combats';
+
+export interface W40kWeapon {
+  id: string;
+  name: string;
+  range: string;
+  attacks: string;
+  bsWs: string;
+  strength: number;
+  ap: number;
+  damage: string;
+  keywords: string[]; // e.g. ["HAZARDOUS", "INDIRECT FIRE", "PSYCHIC", "SUSTAINED HITS 1"]
+}
+
+export interface W40kUnit {
+  id: string;
+  name: string;
+  role: 'Character' | 'Battleline' | 'Infantry' | 'Mounted' | 'Monster' | 'Vehicle' | 'Dedicated Transport' | 'Fortification';
+  modelCount: number;
+  initialModelCount: number;
+  woundsPerModel: number;
+  currentWoundsOnActiveModel: number;
+  toughness: number;
+  save: string;
+  invulnerableSave?: string;
+  points: number;
+  detachmentPoints?: number;
+  keywords: string[];
+  weapons: W40kWeapon[];
+  isBattleShocked: boolean;
+  hasFightsFirst: boolean;
+  hasCharged: boolean;
+  hasActedInPhase: boolean;
+  inReserves: boolean;
+  hasDeepStrike: boolean;
+  advancedThisTurn: boolean;
+  fellBackThisTurn: boolean;
+  remainedStationary: boolean;
+}
+
+export interface W40kSecondaryMission {
+  id: string;
+  title: string;
+  description: string;
+  category: 'Purge the Enemy' | 'No Mercy, No Respite' | 'Warpcraft' | 'Shadow Operations' | 'Tactical';
+  vpAvailable: number;
+  currentVp: number;
+  isCompleted: boolean;
+  isDiscarded: boolean;
+}
+
+export interface W40kGameState {
+  phase: W40kPhase;
+  activePlayer: PlayerIndex;
+  fightStep: W40kFightStep;
+  p1Cp: number;
+  p2Cp: number;
+  p1Units: W40kUnit[];
+  p2Units: W40kUnit[];
+  p1PrimaryVp: number;
+  p2PrimaryVp: number;
+  p1SecondaryVp: number;
+  p2SecondaryVp: number;
+  p1PaintBonus: boolean;
+  p2PaintBonus: boolean;
+  p1Secondaries: W40kSecondaryMission[];
+  p2Secondaries: W40kSecondaryMission[];
+  p1SecondaryDeck: W40kSecondaryMission[];
+  p2SecondaryDeck: W40kSecondaryMission[];
+  activeCombatUnitId?: string;
+  battleRound: number;
+  turnCompletedInRound: number; // 1 or 2
+  setupCompleted?: boolean;
+}
+
+// ==========================================
+// STARCRAFT: TABLETOP MINIATURES GAME (TMG)
+// ==========================================
+
+export type StarCraftFaction = 'Protoss' | 'Terran' | 'Zerg';
+export type CombatTag = 'Light' | 'Armoured' | 'Biological' | 'Mechanical' | 'Psionic' | 'Massive';
+
+export interface StarCraftSurge {
+  name: string;
+  trigger: string;
+  effect: string;
+  cost: string; // e.g. "Free", "1 Mineral", "1 Gas"
+}
+
+export interface StarCraftAbility {
+  name: string;
+  timing: 'Action' | 'Reaction' | 'Passive';
+  description: string;
+}
+
+export interface UnitUpgrade {
+  id: string;
+  name: string;
+  mineralCost: number;
+  vespeneCost?: number;
+  effect: string;
+}
+
+export interface StarCraftUnit {
+  id: string;
+  name: string;
+  faction: StarCraftFaction;
+  mineralCost: number;
+  vespeneCost: number;
+  supplyCost: number;
+  currentSupply: number;
+  modelCount: number;
+  initialModelCount: number;
+  healthPerModel: number;
+  currentHealthOnActiveModel: number;
+  shieldsPerModel?: number;
+  currentShieldsOnActiveModel?: number;
+  tags: CombatTag[];
+  range: number;
+  damage: number;
+  speed: number;
+  isActivatedThisRound: boolean;
+  inReserves: boolean;
+  surge?: StarCraftSurge;
+  abilities: StarCraftAbility[];
+  upgrades?: UnitUpgrade[];
+}
+
+export interface TacticalCard {
+  id: string;
+  name: string;
+  faction: StarCraftFaction;
+  vespeneCost: number;
+  timing: 'Action' | 'Reaction' | 'Harvest Phase' | 'Combat Step';
+  effect: string;
+  flavorText?: string;
+  isRevealed: boolean;
+}
+
+export interface ObjectiveMarker {
+  id: string;
+  name: string;
+  label: string;
+  x: number; // 0-100 representation
+  y: number; // 0-100 representation
+  controlledBy: 0 | 1 | 2; // 0 = Contested/Neutral
+  p1SupplyWithin3: number;
+  p2SupplyWithin3: number;
+  vpValue: number;
+}
+
+export type BoardEffectKind = 'hazard' | 'zone' | 'barrier' | 'buff_debuff' | 'summon';
+
+export interface ActiveBoardEffect {
+  id: string;
+  name: string;
+  sourceUnitName: string;
+  ownerPlayer: PlayerIndex;
+  kind: BoardEffectKind;
+  templateDesc: string;
+  tabletopRule: string;
+  triggerDamage?: number;
+  bonusVsTag?: { tag: CombatTag; bonusDamage: number };
+  placedOnRound: number;
+  durationRounds: number; // 1 = expires at End of This Round, 2+ = multi-round, -1 = Permanent until destroyed
+  roundsRemaining: number;
+  targetUnitName?: string;
+}
+
+export type GuidedWorkflowStep =
+  | 'army_setup'
+  | 'mission_brief'
+  | 'initiative_roll'
+  | 'deployment'
+  | 'select_unit'
+  | 'action_1'
+  | 'action_2'
+  | 'casualty_resolution'
+  | 'pass_or_continue'
+  | 'round_scoring';
+
+export interface StarCraftMapConfig {
+  gameSize: 'skirmish' | 'standard' | 'large' | 'epic' | 'custom';
+  mineralCap: number;
+  maxRounds: number;
+  mapName: string;
+  playmatSize: string;
+  missionCard: string;
+  deploymentCard: string;
+  terrainRules: string;
+  diceMode?: 'physical' | 'digital';
+}
+
+export interface StarCraftGameState {
+  activeRound: number;
+  maxRounds?: number;
+  mineralCap: number;
+  mapConfig?: StarCraftMapConfig;
+  p1Minerals: number;
+  p2Minerals: number;
+  p1Vespene: number;
+  p2Vespene: number;
+  p1Units: StarCraftUnit[];
+  p2Units: StarCraftUnit[];
+  firstPlayerToken: PlayerIndex;
+  activeActivationPlayer: PlayerIndex;
+  passedPlayers: PlayerIndex[]; // if a player passes
+  p1Hand: TacticalCard[];
+  p2Hand: TacticalCard[];
+  playedCardsLog: Array<{ card: TacticalCard; player: PlayerIndex; round: number }>;
+  objectives: ObjectiveMarker[];
+  p1Vp: number;
+  p2Vp: number;
+  p1MatchPoints: number;
+  p2MatchPoints: number;
+  // Guided Walkthrough State
+  setupCompleted: boolean;
+  setupStep?: number;
+  currentGuidedStep: GuidedWorkflowStep;
+  activeUnitId?: string;
+  actionsTakenCount: number; // 0, 1, or 2
+  p1RollOffResult?: number;
+  p2RollOffResult?: number;
+  matchCompleted?: boolean;
+  surgeUsedThisActivation?: boolean;
+  // Persistent board tokens, AoE hazards, barriers & multi-turn effects
+  activeBoardEffects?: ActiveBoardEffect[];
+}
+
+// ==========================================
+// SHARED MATCH & ROOM STATE
+// ==========================================
+
+export interface MatchLogEntry {
+  id: string;
+  timestamp: string;
+  round: number;
+  player: PlayerIndex;
+  title: string;
+  description: string;
+  category: 'phase' | 'score' | 'wound' | 'card' | 'referee' | 'timer' | 'setup';
+}
+
+export interface MatchPhoto {
+  id: string;
+  dataUrl: string;
+  caption: string;
+  round: number;
+  timestamp: string;
+  uploadedBy?: string;
+}
+
+export interface MatchRoom {
+  id: string;
+  roomCode: string;
+  gameSystem: GameSystem;
+  status: MatchStatus;
+  depthModeP1: DepthMode;
+  depthModeP2: DepthMode;
+  p1Name: string;
+  p2Name: string;
+  p1Faction: string;
+  p2Faction: string;
+  p1PortraitUrl?: string;
+  p2PortraitUrl?: string;
+  // Persistent Elapsed Game Timer
+  elapsedSeconds: number;
+  timerRunning: boolean;
+  timerActive?: boolean;
+  isPaused?: boolean;
+  splashDismissed?: boolean;
+  photos?: MatchPhoto[];
+  // Legacy / optional chess clock
+  p1TimerSeconds: number;
+  p2TimerSeconds: number;
+  chessClockActive?: boolean;
+  currentTurnTimerActivePlayer: PlayerIndex;
+  roundNumber: number;
+  maxRounds: number;
+  w40kState?: W40kGameState;
+  starcraftState?: StarCraftGameState;
+  logs: MatchLogEntry[];
+  sharedRefereeChat: RefereeChatMessage[];
+  verified: boolean;
+  winnerPlayerIndex?: PlayerIndex | 0; // 0 = draw
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ==========================================
+// REFEREE & RAG TYPES
+// ==========================================
+
+export interface RuleChunk {
+  id: string;
+  gameSystem: GameSystem;
+  sourceDocument: string;
+  sectionTitle: string;
+  pageNumber?: number;
+  content: string;
+  keywords: string[];
+}
+
+export interface RefereeChatMessage {
+  id: string;
+  sender: 'player1' | 'player2' | 'referee' | 'system';
+  senderName: string;
+  message: string;
+  timestamp: string;
+  citation?: {
+    sourceDocument: string;
+    sectionTitle: string;
+    pageNumber?: number;
+    exactSnippet?: string;
+  };
+  tacticalAdvice?: string;
+}
+
+export interface RefereeRequest {
+  gameSystem: GameSystem;
+  roomCode?: string;
+  question: string;
+  activeContext?: {
+    round: number;
+    activePlayerName: string;
+    phaseOrStep: string;
+    selectedUnitName?: string;
+    targetUnitName?: string;
+    terrainNotes?: string;
+  };
+  byokApiKey?: string;
+}
+
+// ==========================================
+// TOURNAMENT & COMMUNITY TYPES
+// ==========================================
+
+export interface TournamentParticipant {
+  id: string;
+  name: string;
+  faction: string;
+  avatarUrl?: string;
+  rosterSummary: string;
+  rosterPointsOrMinerals: number;
+  rosterLocked: boolean;
+  wins: number;
+  losses: number;
+  draws: number;
+  totalVp: number;
+  matchPoints: number;
+  tournamentPoints: number;
+  opponentsWinRate: number;
+  isDropped: boolean;
+}
+
+export interface TournamentPairing {
+  id: string;
+  round: number;
+  tableNumber: number;
+  player1: TournamentParticipant;
+  player2?: TournamentParticipant;
+  isBye: boolean;
+  status: 'paired' | 'playing' | 'submitted' | 'confirmed';
+  p1Vp?: number;
+  p2Vp?: number;
+  winnerId?: string;
+  matchRoomCode?: string;
+}
+
+export interface Tournament {
+  id: string;
+  name: string;
+  gameSystem: GameSystem;
+  pointsCap: number;
+  roundsCount: number;
+  currentRound: number;
+  status: 'registration' | 'in_progress' | 'completed';
+  organizerName: string;
+  location?: string; // e.g. "Melbourne, Victoria"
+  region?: string;   // e.g. "Victoria"
+  venue?: string;
+  date?: string;
+  participants: TournamentParticipant[];
+  pairings: TournamentPairing[];
+  createdAt: string;
+}
+
+export interface ClubMember {
+  id: string;
+  name: string;
+  avatarUrl?: string;
+  role: 'owner' | 'officer' | 'member';
+  w40kRating: number;
+  starcraftRating: number;
+  w40kStats: { played: number; wins: number; winRate: number };
+  starcraftStats: { played: number; wins: number; winRate: number };
+}
+
+export interface Club {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  inviteCode: string;
+  members: ClubMember[];
+  matchHistoryCount: number;
+  createdAt: string;
+}
+
+// ==========================================
+// USER ACCOUNTS, TIERS & SAVED ARMIES
+// ==========================================
+
+export type SubscriptionTier = 'free' | 'pro';
+export type OrganizerAccessStatus = 'none' | 'pending' | 'approved';
+export type AuthProvider = 'direct' | 'google' | 'apple';
+
+export interface OrganizerApplication {
+  clubName: string;
+  location: string;
+  expectedPlayers: number;
+  reason: string;
+  appliedAt: string;
+}
+
+export interface PreferredPortraits {
+  Terran: string;
+  Zerg: string;
+  Protoss: string;
+}
+
+export interface UserAccount {
+  id: string;
+  username: string;
+  displayName: string;
+  email?: string;
+  authProvider: AuthProvider;
+  tier: SubscriptionTier;
+  location: string; // e.g. "Melbourne, Victoria"
+  avatarUrl?: string; // Primary leaderboard / profile avatar
+  preferredPortraits?: PreferredPortraits; // Preferred VS portrait per StarCraft race
+  organizerStatus: OrganizerAccessStatus;
+  organizerApplication?: OrganizerApplication;
+  createdAt: string;
+}
+
+export interface SavedArmy {
+  id: string;
+  userId: string;
+  name: string;
+  gameSystem: GameSystem;
+  faction: string;
+  cap: number; // Minerals (SC:TMG) or Points (40k)
+  scUnits?: StarCraftUnit[];
+  w40kUnits?: W40kUnit[];
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ==========================================
+// COMMUNITY MESSAGE BOARD
+// ==========================================
+
+export type ForumCategory = 'general' | 'army_feedback' | 'rules_qa' | 'tournaments_lfg';
+
+export interface ForumReply {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorLocation?: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface ForumPost {
+  id: string;
+  title: string;
+  content: string;
+  category: ForumCategory;
+  gameSystem: GameSystem | 'both';
+  authorId: string;
+  authorName: string;
+  authorLocation: string;
+  attachedArmySummary?: string;
+  likes: number;
+  replies: ForumReply[];
+  createdAt: string;
+}

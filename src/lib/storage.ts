@@ -1,0 +1,478 @@
+// Tabletop Command - Local-First Storage & Offline State Manager
+
+import {
+  MatchRoom,
+  Club,
+  Tournament,
+  UserAccount,
+  SavedArmy,
+  GameSystem,
+  AuthProvider,
+  ForumPost,
+  ForumReply,
+} from './types';
+import { SAMPLE_CLUBS, SAMPLE_TOURNAMENTS, SAMPLE_W40K_ARMIES, createDemoMatchRoom } from './seedData';
+import { createInitialW40kState } from './w40kEngine';
+import { createInitialStarCraftState } from './starcraftEngine';
+
+const MATCHES_KEY = 'tabletop_command_matches';
+const CLUBS_KEY = 'tabletop_command_clubs';
+const TOURNAMENTS_KEY = 'tabletop_command_tournaments';
+const BYOK_KEY = 'tabletop_command_byok_api_key';
+const ACTIVE_MATCH_KEY = 'tabletop_command_active_match_code';
+const USER_KEY = 'tabletop_command_current_user';
+const USERS_DB_KEY = 'tabletop_command_users_db';
+const SAVED_ARMIES_KEY = 'tabletop_command_saved_armies';
+const FORUM_POSTS_KEY = 'tabletop_command_forum_posts';
+
+// Check if window is available (SSR safety)
+const isClient = typeof window !== 'undefined';
+
+// BYOK (Bring Your Own Key) Helpers
+export function getStoredByokKey(): string {
+  if (!isClient) return '';
+  return localStorage.getItem(BYOK_KEY) || '';
+}
+
+export function setStoredByokKey(apiKey: string): void {
+  if (!isClient) return;
+  if (apiKey.trim()) {
+    localStorage.setItem(BYOK_KEY, apiKey.trim());
+  } else {
+    localStorage.removeItem(BYOK_KEY);
+  }
+}
+
+// Matches Local-First Storage
+export function getSavedMatches(): Record<string, MatchRoom> {
+  if (!isClient) return {};
+  try {
+    const raw = localStorage.getItem(MATCHES_KEY);
+    if (!raw) {
+      // Seed initial demo rooms if empty
+      const initial: Record<string, MatchRoom> = {
+        'WAAAGH-42': createDemoMatchRoom('WAAAGH-42', 'w40k_11e'),
+        'ZERG-89': createDemoMatchRoom('ZERG-89', 'starcraft_tmg'),
+      };
+      saveAllMatches(initial);
+      return initial;
+    }
+    return JSON.parse(raw);
+  } catch (err) {
+    console.error('Error reading saved matches from localStorage:', err);
+    return {};
+  }
+}
+
+export function saveAllMatches(matches: Record<string, MatchRoom>): void {
+  if (!isClient) return;
+  try {
+    localStorage.setItem(MATCHES_KEY, JSON.stringify(matches));
+  } catch (err) {
+    console.error('Error saving matches to localStorage:', err);
+  }
+}
+
+export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
+  const matches = getSavedMatches();
+  const normalized = roomCode.toUpperCase().trim();
+  if (matches[normalized]) {
+    return matches[normalized];
+  }
+  // If demo code requested
+  if (normalized === 'WAAAGH-42' || normalized === 'DEMO-40K') {
+    const demo = createDemoMatchRoom('WAAAGH-42', 'w40k_11e');
+    saveMatch(demo);
+    return demo;
+  }
+  if (normalized === 'ZERG-89' || normalized === 'DEMO-SC') {
+    const demo = createDemoMatchRoom('ZERG-89', 'starcraft_tmg');
+    saveMatch(demo);
+    return demo;
+  }
+
+  // Auto-initialize a fresh room if navigated directly to an unknown code
+  const isSc = [
+    'ZERG',
+    'PROTOSS',
+    'RAYNOR',
+    'KERRIGAN',
+    'KOPRULU',
+    'CHAR',
+    'AIUR',
+    'SHAKURAS',
+    'VALKYRIE',
+    'SIEGE',
+  ].some((p) => normalized.startsWith(p));
+  const system = isSc ? 'starcraft_tmg' : 'w40k_11e';
+  const freshRoom: MatchRoom = {
+    id: `room_${normalized}_${Date.now()}`,
+    roomCode: normalized,
+    gameSystem: system,
+    status: 'in_progress',
+    depthModeP1: 'guided',
+    depthModeP2: 'guided',
+    p1Name: 'Player 1',
+    p2Name: 'Player 2',
+    p1Faction: isSc ? 'Protoss' : 'Adeptus Astartes',
+    p2Faction: isSc ? 'Zerg' : 'Necrons',
+    elapsedSeconds: 0,
+    timerRunning: true,
+    p1TimerSeconds: 3600,
+    p2TimerSeconds: 3600,
+    currentTurnTimerActivePlayer: 1,
+    roundNumber: 1,
+    maxRounds: 5,
+    w40kState: !isSc
+      ? createInitialW40kState(SAMPLE_W40K_ARMIES[0].units, SAMPLE_W40K_ARMIES[1].units)
+      : undefined,
+    starcraftState: isSc ? createInitialStarCraftState([], [], 1000, false) : undefined,
+    logs: [],
+    sharedRefereeChat: [],
+    verified: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+  saveMatch(freshRoom);
+  return freshRoom;
+}
+
+export function saveMatch(match: MatchRoom): void {
+  const matches = getSavedMatches();
+  const updatedMatch: MatchRoom = {
+    ...match,
+    updatedAt: new Date().toISOString(),
+  };
+  matches[match.roomCode.toUpperCase().trim()] = updatedMatch;
+  saveAllMatches(matches);
+}
+
+// Generate human-readable room codes (e.g. TERRAN-42, NECRON-07, ORK-99)
+export function generateRandomRoomCode(system: 'w40k_11e' | 'starcraft_tmg'): string {
+  const w40kPrefixes = ['TERRAN', 'NECRON', 'AELDARI', 'ORK', 'TYRANID', 'CHAOS', 'VOYAGER', 'CADIA', 'VULKAN', 'LEVIATHAN'];
+  const scPrefixes = ['ZERG', 'PROTOSS', 'RAYNOR', 'KERRIGAN', 'KOPRULU', 'CHAR', 'AIUR', 'SHAKURAS', 'VALKYRIE', 'SIEGE'];
+
+  const list = system === 'w40k_11e' ? w40kPrefixes : scPrefixes;
+  const prefix = list[Math.floor(Math.random() * list.length)];
+  const num = Math.floor(10 + Math.random() * 89);
+  return `${prefix}-${num}`;
+}
+
+// Clubs Storage
+export function getSavedClubs(): Club[] {
+  if (!isClient) return SAMPLE_CLUBS;
+  try {
+    const raw = localStorage.getItem(CLUBS_KEY);
+    if (!raw) {
+      localStorage.setItem(CLUBS_KEY, JSON.stringify(SAMPLE_CLUBS));
+      return SAMPLE_CLUBS;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return SAMPLE_CLUBS;
+  }
+}
+
+export function saveClubs(clubs: Club[]): void {
+  if (!isClient) return;
+  localStorage.setItem(CLUBS_KEY, JSON.stringify(clubs));
+}
+
+// Tournaments Storage
+export function getSavedTournaments(): Tournament[] {
+  if (!isClient) return SAMPLE_TOURNAMENTS;
+  try {
+    const raw = localStorage.getItem(TOURNAMENTS_KEY);
+    if (!raw) {
+      localStorage.setItem(TOURNAMENTS_KEY, JSON.stringify(SAMPLE_TOURNAMENTS));
+      return SAMPLE_TOURNAMENTS;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return SAMPLE_TOURNAMENTS;
+  }
+}
+
+export function saveTournaments(tournaments: Tournament[]): void {
+  if (!isClient) return;
+  localStorage.setItem(TOURNAMENTS_KEY, JSON.stringify(tournaments));
+}
+
+// ==========================================
+// ACTIVE MATCH RESUME HELPERS
+// ==========================================
+
+export function getActiveMatchRoomCode(): string | null {
+  if (!isClient) return null;
+  return localStorage.getItem(ACTIVE_MATCH_KEY);
+}
+
+export function setActiveMatchRoomCode(roomCode: string | null): void {
+  if (!isClient) return;
+  if (roomCode) {
+    localStorage.setItem(ACTIVE_MATCH_KEY, roomCode.toUpperCase().trim());
+  } else {
+    localStorage.removeItem(ACTIVE_MATCH_KEY);
+  }
+}
+
+export function getActiveMatch(): MatchRoom | null {
+  if (!isClient) return null;
+  const code = getActiveMatchRoomCode();
+  const matches = getSavedMatches();
+  if (code && matches[code] && matches[code].status === 'in_progress') {
+    return matches[code];
+  }
+  // Fallback: find most recently updated in_progress match
+  const inProgress = Object.values(matches)
+    .filter((m) => m.status === 'in_progress')
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  return inProgress[0] || null;
+}
+
+// ==========================================
+// USER ACCOUNTS (Local-First Auth)
+// ==========================================
+
+export function getCurrentUser(): UserAccount | null {
+  if (!isClient) return null;
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function getAllUsers(): UserAccount[] {
+  if (!isClient) return [];
+  try {
+    const raw = localStorage.getItem(USERS_DB_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function signInOrRegisterUser(
+  username: string,
+  displayName?: string,
+  email?: string,
+  authProvider: AuthProvider = 'direct',
+  location: string = 'Melbourne, Victoria'
+): UserAccount {
+  const cleanUsername = username.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+  const users = getAllUsers();
+  const existing = users.find((u) => u.username === cleanUsername);
+
+  if (existing) {
+    const normalized: UserAccount = {
+      ...existing,
+      authProvider: existing.authProvider || authProvider,
+      tier: existing.tier || 'free',
+      location: existing.location || location,
+      organizerStatus: existing.organizerStatus || 'none',
+    };
+    if (isClient) {
+      localStorage.setItem(USER_KEY, JSON.stringify(normalized));
+    }
+    return normalized;
+  }
+
+  const newUser: UserAccount = {
+    id: `usr_${Date.now()}`,
+    username: cleanUsername || `commander_${Math.floor(100 + Math.random() * 899)}`,
+    displayName: displayName?.trim() || username.trim() || 'Commander',
+    email: email?.trim() || undefined,
+    authProvider,
+    tier: 'free',
+    location: location.trim() || 'Melbourne, Victoria',
+    organizerStatus: 'none',
+    createdAt: new Date().toISOString(),
+  };
+
+  if (isClient) {
+    localStorage.setItem(USERS_DB_KEY, JSON.stringify([newUser, ...users]));
+    localStorage.setItem(USER_KEY, JSON.stringify(newUser));
+  }
+  return newUser;
+}
+
+export function updateCurrentUser(updates: Partial<UserAccount>): UserAccount | null {
+  if (!isClient) return null;
+  const current = getCurrentUser();
+  if (!current) return null;
+  const updated: UserAccount = { ...current, ...updates };
+  localStorage.setItem(USER_KEY, JSON.stringify(updated));
+  const users = getAllUsers().map((u) => (u.id === updated.id ? updated : u));
+  localStorage.setItem(USERS_DB_KEY, JSON.stringify(users));
+  return updated;
+}
+
+export function isProUser(): boolean {
+  const u = getCurrentUser();
+  return u?.tier === 'pro';
+}
+
+export function signOutUser(): void {
+  if (!isClient) return;
+  localStorage.removeItem(USER_KEY);
+}
+
+// ==========================================
+// SAVED USER ARMIES (My Armies)
+// ==========================================
+
+export function getSavedArmies(gameSystem?: GameSystem, userId?: string): SavedArmy[] {
+  if (!isClient) return [];
+  try {
+    const raw = localStorage.getItem(SAVED_ARMIES_KEY);
+    const list: SavedArmy[] = raw ? JSON.parse(raw) : [];
+    return list.filter((a) => {
+      if (gameSystem && a.gameSystem !== gameSystem) return false;
+      if (userId && a.userId !== userId && a.userId !== 'guest') return false;
+      return true;
+    });
+  } catch {
+    return [];
+  }
+}
+
+export function saveUserArmy(army: SavedArmy): SavedArmy {
+  if (!isClient) return army;
+  const raw = localStorage.getItem(SAVED_ARMIES_KEY);
+  const list: SavedArmy[] = raw ? JSON.parse(raw) : [];
+  const idx = list.findIndex((a) => a.id === army.id);
+  const updated: SavedArmy = {
+    ...army,
+    updatedAt: new Date().toISOString(),
+  };
+  if (idx !== -1) {
+    list[idx] = updated;
+  } else {
+    list.unshift(updated);
+  }
+  localStorage.setItem(SAVED_ARMIES_KEY, JSON.stringify(list));
+  return updated;
+}
+
+export function deleteUserArmy(armyId: string): void {
+  if (!isClient) return;
+  const raw = localStorage.getItem(SAVED_ARMIES_KEY);
+  const list: SavedArmy[] = raw ? JSON.parse(raw) : [];
+  const filtered = list.filter((a) => a.id !== armyId);
+  localStorage.setItem(SAVED_ARMIES_KEY, JSON.stringify(filtered));
+}
+
+// ==========================================
+// COMMUNITY MESSAGE BOARD (Forum)
+// ==========================================
+
+const SEED_FORUM_POSTS: ForumPost[] = [
+  {
+    id: 'post_sc_1',
+    title: 'Feedback on my 1,000M Terran Goliath + Firebat + Raynor list?',
+    content:
+      'Running Jim Raynor, 1x Marine Squad (Combat Shields), 1x Firebat Squad (Infernal Pre-Igniters), 1x Goliath (Charon Boosters), and 1x Medic for Lost Temple. Struggling a bit against Protoss Immortals holding the high ground—should I swap the Firebats for Marauders with Concussive Shells?',
+    category: 'army_feedback',
+    gameSystem: 'starcraft_tmg',
+    authorId: 'seed_1',
+    authorName: 'Jim Raynor',
+    authorLocation: 'Melbourne, Victoria',
+    attachedArmySummary: 'Terran 1,000 M — Raynor, Marines, Firebats, Goliath, Medic (10 Supply)',
+    likes: 7,
+    replies: [
+      {
+        id: 'rep_1',
+        authorId: 'seed_2',
+        authorName: 'Sarah Kerrigan',
+        authorLocation: 'Melbourne, Victoria',
+        content:
+          'Against Protoss Immortals, Marauders are huge because Punisher Grenades trigger bonus damage vs [Armoured]. Keep the Goliath for flexible mid-board pressure!',
+        createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+      },
+    ],
+    createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+  },
+  {
+    id: 'post_sc_2',
+    title: 'Melbourne Victoria — StarCraft: TMG 1,000M Monthly Open (Lost Temple)',
+    content:
+      'Looking to gauge numbers for a 3-round Swiss StarCraft: TMG tournament in Melbourne CBD next month! Standard 1,000 Mineral lists, Lost Temple ramps on every table. Reply below if you are keen or register in the Tournaments tab.',
+    category: 'tournaments_lfg',
+    gameSystem: 'starcraft_tmg',
+    authorId: 'seed_3',
+    authorName: 'Executor Artanis',
+    authorLocation: 'Melbourne, Victoria',
+    likes: 12,
+    replies: [],
+    createdAt: new Date(Date.now() - 1000 * 60 * 360).toISOString(),
+  },
+  {
+    id: 'post_sc_3',
+    title: 'Rules Q: Does Surge bypass Protoss Plasma Shields or only Armour Rolls?',
+    content:
+      'Quick rules check for new players: when a Marauder triggers Surge vs an Armoured Stalker, the Surge hits skip the Armour Pool block roll—do those hits still get absorbed by the Stalker\'s Plasma Shields before touching HP?',
+    category: 'rules_qa',
+    gameSystem: 'starcraft_tmg',
+    authorId: 'seed_4',
+    authorName: 'Marcus Bell',
+    authorLocation: 'Sydney, NSW',
+    likes: 5,
+    replies: [
+      {
+        id: 'rep_2',
+        authorId: 'seed_3',
+        authorName: 'Executor Artanis',
+        authorLocation: 'Melbourne, Victoria',
+        content:
+          'Yes! Surge skips the Armour Save dice roll (so the defender cannot block those hits), sending them straight to the Damage Pool. Once damage is applied, Protoss Shields always absorb damage before Health.',
+        createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+      },
+    ],
+    createdAt: new Date(Date.now() - 1000 * 60 * 420).toISOString(),
+  },
+];
+
+export function getForumPosts(): ForumPost[] {
+  if (!isClient) return SEED_FORUM_POSTS;
+  try {
+    const raw = localStorage.getItem(FORUM_POSTS_KEY);
+    if (!raw) {
+      localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(SEED_FORUM_POSTS));
+      return SEED_FORUM_POSTS;
+    }
+    return JSON.parse(raw);
+  } catch {
+    return SEED_FORUM_POSTS;
+  }
+}
+
+export function createForumPost(post: ForumPost): ForumPost[] {
+  const existing = getForumPosts();
+  const updated = [post, ...existing];
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function addForumReply(postId: string, reply: ForumReply): ForumPost[] {
+  const updated = getForumPosts().map((p) =>
+    p.id === postId ? { ...p, replies: [...p.replies, reply] } : p
+  );
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function likeForumPost(postId: string): ForumPost[] {
+  const updated = getForumPosts().map((p) =>
+    p.id === postId ? { ...p, likes: p.likes + 1 } : p
+  );
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
