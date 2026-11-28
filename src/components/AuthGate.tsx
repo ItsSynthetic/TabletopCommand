@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getCurrentUser } from '@/lib/storage';
+import { getCurrentUser, signInOrRegisterUser } from '@/lib/storage';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 
 const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC'];
@@ -25,14 +25,45 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [isSignedIn, setIsSignedIn] = useState(false);
 
   useEffect(() => {
+    let active = true;
     const sync = () => {
+      if (!active) return;
       setIsSignedIn(Boolean(getCurrentUser()));
-      setChecked(true);
     };
     sync();
+
+    // Hydrate from Cloudflare HttpOnly session cookie (Google / Apple / Email auth)
+    fetch('/api/auth/session', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active) return;
+        if (data?.authenticated && data.user) {
+          const u = data.user;
+          signInOrRegisterUser(
+            u.username,
+            u.displayName,
+            u.email,
+            u.provider === 'google' || u.provider === 'apple' ? u.provider : 'direct',
+            u.location || 'Melbourne, Victoria'
+          );
+          window.dispatchEvent(new Event('tabletop-settings-changed'));
+          setIsSignedIn(true);
+        } else {
+          setIsSignedIn(Boolean(getCurrentUser()));
+        }
+        setChecked(true);
+      })
+      .catch(() => {
+        if (active) {
+          setIsSignedIn(Boolean(getCurrentUser()));
+          setChecked(true);
+        }
+      });
+
     window.addEventListener('tabletop-settings-changed', sync);
     window.addEventListener('storage', sync);
     return () => {
+      active = false;
       window.removeEventListener('tabletop-settings-changed', sync);
       window.removeEventListener('storage', sync);
     };

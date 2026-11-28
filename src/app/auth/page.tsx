@@ -22,7 +22,7 @@ import {
   getSavedMatches,
   getSavedArmies,
 } from '@/lib/storage';
-import { getSupabase, isSupabaseConfigured, isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
+import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import {
   User,
   MapPin,
@@ -63,6 +63,11 @@ export default function AuthAccountPage() {
   const [notice, setNotice] = useState('');
   const [authLoading, setAuthLoading] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [oauthProviders, setOauthProviders] = useState<{
+    google: boolean;
+    apple: boolean;
+    email: boolean;
+  }>({ google: false, apple: false, email: true });
 
   const loadAccountData = (u: UserAccount | null) => {
     setUser(u);
@@ -88,56 +93,59 @@ export default function AuthAccountPage() {
   useEffect(() => {
     loadAccountData(getCurrentUser());
 
-    // Capture ?next= redirect target so OAuth callbacks return user to intended page
+    // Capture ?next= redirect target & surface any OAuth ?error= message
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const nextParam = params.get('next');
       if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
         sessionStorage.setItem('tabletop_auth_next', nextParam);
       }
+      const errParam = params.get('error');
+      if (errParam) {
+        const errorMessages: Record<string, string> = {
+          google_not_configured:
+            'Google Sign-In is not yet configured on Cloudflare Workers. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET via wrangler secret put.',
+          apple_not_configured:
+            'Apple Sign-In is not yet configured on Cloudflare Workers. Add APPLE_CLIENT_ID, APPLE_TEAM_ID, APPLE_KEY_ID, and APPLE_PRIVATE_KEY via wrangler secret put.',
+          google_cancelled: 'Google sign-in was cancelled.',
+          apple_cancelled: 'Apple sign-in was cancelled.',
+          invalid_state: 'Sign-in session expired. Please try again.',
+          google_token_failed: 'Could not complete Google authentication. Please try again.',
+          apple_token_failed: 'Could not complete Apple authentication. Please try again.',
+          google_failed: 'Google sign-in encountered an error. Please try again.',
+          apple_failed: 'Apple sign-in encountered an error. Please try again.',
+        };
+        setAuthError(errorMessages[errParam] || 'Sign-in could not be completed. Please try again.');
+      }
     }
 
-    // Hydrate real Supabase Auth session (Google / Apple / Email OAuth callback)
-    const supabase = getSupabase();
-    if (!supabase) return;
-
-    const syncSupabaseUser = (sbUser: any) => {
-      if (!sbUser) return;
-      const meta = sbUser.user_metadata || {};
-      const providerRaw = sbUser.app_metadata?.provider || 'direct';
-      const provider: AuthProvider =
-        providerRaw === 'google' ? 'google' : providerRaw === 'apple' ? 'apple' : 'direct';
-      const display =
-        meta.full_name || meta.name || meta.display_name || sbUser.email?.split('@')[0] || 'Commander';
-      const handle =
-        meta.user_name || meta.username || sbUser.email?.split('@')[0] || `cmdr_${sbUser.id.slice(0, 6)}`;
-      const synced = signInOrRegisterUser(
-        handle,
-        display,
-        sbUser.email,
-        provider,
-        meta.location || 'Melbourne, Victoria'
-      );
-      window.dispatchEvent(new Event('tabletop-settings-changed'));
-      loadAccountData(synced);
-      redirectAfterAuth();
-    };
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
-        syncSupabaseUser(data.session.user);
-      }
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session?.user) {
-        syncSupabaseUser(session.user);
-      }
-    });
-
-    return () => {
-      listener.subscription.unsubscribe();
-    };
+    // Hydrate Cloudflare Workers session cookie (Google / Apple / Email D1 Auth)
+    fetch('/api/auth/session', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!data) return;
+        if (data.providers) {
+          setOauthProviders(data.providers);
+        }
+        if (data.authenticated && data.user) {
+          const u = data.user;
+          const provider: AuthProvider =
+            u.provider === 'google' ? 'google' : u.provider === 'apple' ? 'apple' : 'direct';
+          const synced = signInOrRegisterUser(
+            u.username,
+            u.displayName,
+            u.email,
+            provider,
+            u.location || 'Melbourne, Victoria'
+          );
+          window.dispatchEvent(new Event('tabletop-settings-changed'));
+          loadAccountData(synced);
+          redirectAfterAuth();
+        }
+      })
+      .catch(() => {
+        // Ignore network errors in offline preview
+      });
   }, []);
 
   const effectiveLocation = customLocation.trim() || location;
@@ -148,85 +156,51 @@ export default function AuthAccountPage() {
     const handle = username.trim() || email.split('@')[0] || 'commander';
     const display = displayName.trim() || handle;
 
-    const supabase = getSupabase();
-    if (supabase) {
-      setAuthLoading('direct');
-      try {
-        if (mode === 'signup') {
-          const { data, error } = await supabase.auth.signUp({
-            email: email.trim(),
-            password,
-            options: {
-              data: { username: handle, display_name: display, location: effectiveLocation },
-              emailRedirectTo: `${window.location.origin}/auth`,
-            },
-          });
-          if (error) {
-            setAuthError(error.message);
-            return;
-          }
-          if (data.user && !data.session) {
-            setNotice('Account created! Check your email inbox to confirm your address, then sign in.');
-            return;
-          }
-        } else {
-          const { error } = await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password,
-          });
-          if (error) {
-            setAuthError(error.message);
-            return;
-          }
-        }
-      } finally {
-        setAuthLoading(null);
+    setAuthLoading('direct');
+    try {
+      const endpoint = mode === 'signup' ? '/api/auth/register' : '/api/auth/login';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          username: handle,
+          displayName: display,
+          location: effectiveLocation,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || 'Authentication failed. Please check your details.');
+        return;
       }
-    }
 
-    const created = signInOrRegisterUser(
-      handle,
-      display,
-      email.trim(),
-      'direct',
-      effectiveLocation
-    );
-    window.dispatchEvent(new Event('tabletop-settings-changed'));
-    loadAccountData(created);
-    redirectAfterAuth();
+      const u = data.user;
+      const created = signInOrRegisterUser(
+        u?.username || handle,
+        u?.displayName || display,
+        u?.email || email.trim(),
+        'direct',
+        u?.location || effectiveLocation
+      );
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      loadAccountData(created);
+      redirectAfterAuth();
+    } catch {
+      setAuthError('Could not reach the authentication server. Please try again.');
+    } finally {
+      setAuthLoading(null);
+    }
   };
 
   const handleOAuthSignIn = async (provider: 'google' | 'apple') => {
     setAuthError(null);
-    const supabase = getSupabase();
-    if (supabase) {
-      setAuthLoading(provider);
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider,
-        options: {
-          redirectTo: `${window.location.origin}/auth`,
-        },
-      });
-      if (error) {
-        setAuthError(error.message);
-        setAuthLoading(null);
-      }
-      return;
-    }
-
-    // Local preview fallback when Supabase env vars are not yet configured
-    const label = provider === 'google' ? 'Google' : 'Apple';
-    const handle = `${provider}_commander`;
-    const created = signInOrRegisterUser(
-      handle,
-      `${label} Commander`,
-      `commander@${provider}.example`,
-      provider,
-      effectiveLocation
-    );
-    window.dispatchEvent(new Event('tabletop-settings-changed'));
-    loadAccountData(created);
-    redirectAfterAuth();
+    setAuthLoading(provider);
+    const savedNext =
+      typeof window !== 'undefined' ? sessionStorage.getItem('tabletop_auth_next') || '/auth' : '/auth';
+    window.location.href = `/api/auth/${provider}?next=${encodeURIComponent(savedNext)}`;
   };
 
   const handleToggleTier = (tier: 'free' | 'pro') => {
@@ -243,9 +217,10 @@ export default function AuthAccountPage() {
   };
 
   const handleSignOut = async () => {
-    const supabase = getSupabase();
-    if (supabase) {
-      await supabase.auth.signOut();
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch {
+      // ignore network error on sign out
     }
     signOutUser();
     window.dispatchEvent(new Event('tabletop-settings-changed'));
@@ -365,9 +340,14 @@ export default function AuthAccountPage() {
                 </button>
               </div>
 
-              {!isSupabaseConfigured && (
-                <p className="text-[11px] font-mono text-slate-400 bg-[#07131c] border border-[#183446] rounded-sm px-3 py-1.5">
-                  Local Preview Mode: OAuth buttons create a local test account until Supabase Auth keys are added in Vercel.
+              {(!oauthProviders.google || !oauthProviders.apple) && (
+                <p className="text-[11px] font-mono text-slate-400 bg-[#14181e] border border-[#2b3440] rounded-sm px-3 py-1.5">
+                  Email &amp; Password accounts are live on Cloudflare D1.{' '}
+                  {!oauthProviders.google && !oauthProviders.apple
+                    ? 'Google & Apple buttons activate automatically once their OAuth secrets are added to Cloudflare Workers.'
+                    : !oauthProviders.google
+                    ? 'Google sign-in activates once GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET are added to Cloudflare.'
+                    : 'Apple sign-in activates once Apple Developer secrets are added to Cloudflare.'}
                 </p>
               )}
 

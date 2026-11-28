@@ -10,5 +10,12 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "tabletop-command-db",
+      "database_id": "d2f6c755-2230-4ff4-8a97-ac58f2475f20"
+    }
+  ]
 }
