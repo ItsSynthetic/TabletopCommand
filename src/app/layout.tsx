@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { Navbar } from '@/components/Navbar';
 import { AuthGate } from '@/components/AuthGate';
+import { FloatingAiRulesWidget } from '@/components/FloatingAiRulesWidget';
 
 export const metadata: Metadata = {
   title: 'Tabletop Command | Wargaming Companion, Rules Referee & Tournament Engine',
@@ -28,6 +29,7 @@ export default function RootLayout({
         <main className="min-h-[calc(100vh-65px)] pb-12">
           <AuthGate>{children}</AuthGate>
         </main>
+        <FloatingAiRulesWidget />
       </body>
     </html>
   );

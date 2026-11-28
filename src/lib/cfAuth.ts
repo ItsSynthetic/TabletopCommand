@@ -63,6 +63,7 @@ interface D1DatabaseLike {
 interface AuthEnv {
   DB?: D1DatabaseLike;
   AUTH_SESSION_SECRET?: string;
+  GEMINI_API_KEY?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   APPLE_CLIENT_ID?: string;
@@ -78,6 +79,7 @@ export async function getAuthEnv(): Promise<AuthEnv> {
     return {
       DB: env.DB,
       AUTH_SESSION_SECRET: env.AUTH_SESSION_SECRET || process.env.AUTH_SESSION_SECRET,
+      GEMINI_API_KEY: env.GEMINI_API_KEY || process.env.GEMINI_API_KEY,
       GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET,
       APPLE_CLIENT_ID: env.APPLE_CLIENT_ID || process.env.APPLE_CLIENT_ID,
@@ -88,6 +90,7 @@ export async function getAuthEnv(): Promise<AuthEnv> {
   } catch {
     return {
       AUTH_SESSION_SECRET: process.env.AUTH_SESSION_SECRET,
+      GEMINI_API_KEY: process.env.GEMINI_API_KEY,
       GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
       GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
       APPLE_CLIENT_ID: process.env.APPLE_CLIENT_ID,
