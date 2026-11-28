@@ -76,8 +76,26 @@ export default function AuthAccountPage() {
     setHistory(allMatches);
   };
 
+  const redirectAfterAuth = () => {
+    if (typeof window === 'undefined') return;
+    const savedNext = sessionStorage.getItem('tabletop_auth_next');
+    if (savedNext && savedNext.startsWith('/') && !savedNext.startsWith('//')) {
+      sessionStorage.removeItem('tabletop_auth_next');
+      window.location.href = savedNext;
+    }
+  };
+
   useEffect(() => {
     loadAccountData(getCurrentUser());
+
+    // Capture ?next= redirect target so OAuth callbacks return user to intended page
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const nextParam = params.get('next');
+      if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+        sessionStorage.setItem('tabletop_auth_next', nextParam);
+      }
+    }
 
     // Hydrate real Supabase Auth session (Google / Apple / Email OAuth callback)
     const supabase = getSupabase();
@@ -100,7 +118,9 @@ export default function AuthAccountPage() {
         provider,
         meta.location || 'Melbourne, Victoria'
       );
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
       loadAccountData(synced);
+      redirectAfterAuth();
     };
 
     supabase.auth.getSession().then(({ data }) => {
@@ -173,6 +193,7 @@ export default function AuthAccountPage() {
     );
     window.dispatchEvent(new Event('tabletop-settings-changed'));
     loadAccountData(created);
+    redirectAfterAuth();
   };
 
   const handleOAuthSignIn = async (provider: 'google' | 'apple') => {
@@ -205,6 +226,7 @@ export default function AuthAccountPage() {
     );
     window.dispatchEvent(new Event('tabletop-settings-changed'));
     loadAccountData(created);
+    redirectAfterAuth();
   };
 
   const handleToggleTier = (tier: 'free' | 'pro') => {
