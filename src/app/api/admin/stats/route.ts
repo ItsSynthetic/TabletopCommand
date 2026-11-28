@@ -33,7 +33,7 @@ export async function GET(req: Request) {
 
   try {
     const usersRes = await env.DB.prepare(
-      'SELECT id, email, username, display_name, provider, location, role, tier, is_to, last_seen_at, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT 200'
+      'SELECT id, email, username, display_name, real_name, username_set, provider, location, role, tier, is_to, last_seen_at, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT 200'
     ).all<CfUserRecord>();
 
     const matchesRes = await env.DB.prepare(

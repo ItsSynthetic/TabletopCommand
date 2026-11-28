@@ -133,20 +133,26 @@ export default function AuthAccountPage() {
             u.provider === 'google' ? 'google' : u.provider === 'apple' ? 'apple' : 'direct';
           const synced = signInOrRegisterUser(
             u.username,
-            u.displayName,
+            u.username,
             u.email,
             provider,
             u.location || 'Melbourne, Victoria'
           );
           const withAccess =
             updateCurrentUser({
+              username: u.username,
+              displayName: u.username,
+              realName: u.realName || undefined,
+              usernameSet: u.usernameSet !== undefined ? Boolean(u.usernameSet) : true,
               role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
               tier: u.tier === 'pro' ? 'pro' : 'free',
               organizerStatus: u.isTo ? 'approved' : 'none',
             }) || synced;
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           loadAccountData(withAccess);
-          redirectAfterAuth();
+          if (u.usernameSet !== false) {
+            redirectAfterAuth();
+          }
         }
       })
       .catch(() => {

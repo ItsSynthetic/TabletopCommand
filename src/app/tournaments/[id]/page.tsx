@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Tournament, TournamentPairing } from '@/lib/types';
-import { getSavedTournaments, saveTournaments } from '@/lib/storage';
+import { getSavedTournaments, saveTournaments, getCurrentUser } from '@/lib/storage';
 import { generateSwissPairings, calculateOWP } from '@/lib/swissEngine';
 import { SwissPairingsView } from '@/components/tournaments/SwissPairingsView';
 import { StandingsTable } from '@/components/tournaments/StandingsTable';
@@ -28,6 +28,7 @@ export default function TournamentDetailPage() {
 
   const [activeTab, setActiveTab] = useState<'pairings' | 'standings' | 'wall'>(initialTab);
   const [tournament, setTournament] = useState<Tournament | null>(null);
+  const [canViewRealNames, setCanViewRealNames] = useState(false);
 
   useEffect(() => {
     const list = getSavedTournaments();
@@ -35,6 +36,8 @@ export default function TournamentDetailPage() {
     if (found) {
       setTournament(found);
     }
+    const u = getCurrentUser();
+    setCanViewRealNames(u?.role === 'admin' || u?.organizerStatus === 'approved');
   }, [tourneyId]);
 
   if (!tournament) {
@@ -219,6 +222,7 @@ export default function TournamentDetailPage() {
           <StandingsTable
             participants={tournament.participants}
             gameSystem={tournament.gameSystem}
+            canViewRealNames={canViewRealNames}
           />
         </div>
       )}

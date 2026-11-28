@@ -349,7 +349,8 @@ export interface RefereeRequest {
 
 export interface TournamentParticipant {
   id: string;
-  name: string;
+  name: string; // Public Username / Display Name shown to all players
+  realName?: string; // Private real name — visible ONLY to Tournament Organizers (TOs) & Site Admins
   faction: string;
   avatarUrl?: string;
   rosterSummary: string;
@@ -455,6 +456,8 @@ export interface UserAccount {
   id: string;
   username: string;
   displayName: string;
+  realName?: string; // Private real name (only visible to Tournament Organizers & Admins)
+  usernameSet?: boolean;
   email?: string;
   authProvider: AuthProvider;
   tier: SubscriptionTier;

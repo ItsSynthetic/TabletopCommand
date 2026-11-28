@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCurrentUser, signInOrRegisterUser, updateCurrentUser } from '@/lib/storage';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
+import { UsernameSetupModal } from './UsernameSetupModal';
 
 const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC'];
 
@@ -23,12 +24,21 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [checked, setChecked] = useState(false);
   const [isSignedIn, setIsSignedIn] = useState(false);
+  const [needsUsernameSetup, setNeedsUsernameSetup] = useState(false);
+  const [initialRealName, setInitialRealName] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const sync = () => {
       if (!active) return;
-      setIsSignedIn(Boolean(getCurrentUser()));
+      const current = getCurrentUser();
+      setIsSignedIn(Boolean(current));
+      if (current && current.usernameSet === false) {
+        setNeedsUsernameSetup(true);
+        setInitialRealName(current.realName || null);
+      } else {
+        setNeedsUsernameSetup(false);
+      }
     };
     sync();
 
@@ -41,18 +51,28 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           const u = data.user;
           signInOrRegisterUser(
             u.username,
-            u.displayName,
+            u.username,
             u.email,
             u.provider === 'google' || u.provider === 'apple' ? u.provider : 'direct',
             u.location || 'Melbourne, Victoria'
           );
           updateCurrentUser({
+            username: u.username,
+            displayName: u.username,
+            realName: u.realName || undefined,
+            usernameSet: u.usernameSet !== undefined ? Boolean(u.usernameSet) : true,
             role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
             tier: u.tier === 'pro' ? 'pro' : 'free',
             organizerStatus: u.isTo ? 'approved' : 'none',
           });
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           setIsSignedIn(true);
+          if (u.usernameSet === false) {
+            setNeedsUsernameSetup(true);
+            setInitialRealName(u.realName || null);
+          } else {
+            setNeedsUsernameSetup(false);
+          }
         } else {
           setIsSignedIn(Boolean(getCurrentUser()));
         }
@@ -74,9 +94,21 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
   }, [pathname]);
 
-  // Public pages (Home / Auth / Demo Match) render immediately
+  const usernameModal = needsUsernameSetup ? (
+    <UsernameSetupModal
+      initialRealName={initialRealName}
+      onComplete={() => setNeedsUsernameSetup(false)}
+    />
+  ) : null;
+
+  // Public pages (Home / Auth / Demo Match) render immediately (plus username modal if newly signed in via OAuth)
   if (isPublicPath(pathname)) {
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        {usernameModal}
+      </>
+    );
   }
 
   // Wait for client hydration before gating protected routes
@@ -89,7 +121,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   if (isSignedIn) {
-    return <>{children}</>;
+    return (
+      <>
+        {children}
+        {usernameModal}
+      </>
+    );
   }
 
   const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : '';

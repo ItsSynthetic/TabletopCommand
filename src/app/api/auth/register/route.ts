@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
     const usernameRaw = String(body.username || email.split('@')[0] || 'commander');
-    const displayName = String(body.displayName || usernameRaw).trim().slice(0, 60);
+    const realName = body.realName ? String(body.realName).trim().slice(0, 80) : null;
     const location = String(body.location || 'Melbourne, Victoria').trim().slice(0, 80);
 
     if (!email || !email.includes('@') || email.length > 160) {
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     }
 
     const username =
-      usernameRaw.trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 24) ||
+      usernameRaw.trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) ||
       `cmdr_${randomHex(3)}`;
 
     const env = await getAuthEnv();
@@ -48,14 +48,28 @@ export async function POST(req: Request) {
         );
       }
 
+      const takenUsername = await env.DB.prepare(
+        'SELECT id FROM users WHERE LOWER(username) = LOWER(?) LIMIT 1'
+      )
+        .bind(username)
+        .first<{ id: string }>();
+      if (takenUsername) {
+        return NextResponse.json(
+          { error: 'That username is already taken. Please choose another one.' },
+          { status: 409 }
+        );
+      }
+
       await env.DB.prepare(
-        'INSERT INTO users (id, email, username, display_name, provider, location, role, tier, is_to, password_hash, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO users (id, email, username, display_name, real_name, username_set, provider, location, role, tier, is_to, password_hash, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
         .bind(
           id,
           email,
           username,
-          displayName,
+          username,
+          realName,
+          1,
           'direct',
           location,
           initialRole,
@@ -74,7 +88,9 @@ export async function POST(req: Request) {
         sub: id,
         email,
         username,
-        displayName,
+        displayName: username,
+        realName,
+        usernameSet: true,
         provider: 'direct',
         role: initialRole,
         tier: initialTier,
@@ -90,7 +106,9 @@ export async function POST(req: Request) {
         id,
         email,
         username,
-        displayName,
+        displayName: username,
+        realName,
+        usernameSet: true,
         provider: 'direct',
         role: initialRole,
         tier: initialTier,

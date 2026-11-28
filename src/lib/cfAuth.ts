@@ -12,6 +12,8 @@ export interface CfUserRecord {
   email: string;
   username: string;
   display_name: string;
+  real_name?: string | null;
+  username_set?: number;
   provider: 'direct' | 'google' | 'apple';
   provider_sub: string | null;
   avatar_url: string | null;
@@ -30,6 +32,8 @@ export interface SessionPayload {
   email: string;
   username: string;
   displayName: string;
+  realName?: string | null;
+  usernameSet?: boolean;
   provider: 'direct' | 'google' | 'apple';
   role: 'member' | 'moderator' | 'admin';
   tier: 'free' | 'pro';
@@ -272,18 +276,17 @@ export async function upsertOAuthUser(
   const now = new Date().toISOString();
   const normalizedEmail = profile.email.trim().toLowerCase();
   const ownerAdmin = isOwnerAdminEmail(normalizedEmail);
-  const cleanHandle = profile.username
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '')
-    .slice(0, 24) || `cmdr_${randomHex(3)}`;
+  const tempHandle = `cmdr_${randomHex(3)}`;
+  const oauthRealName = profile.displayName?.trim() || null;
 
   if (!env.DB) {
     return {
       id: `${profile.provider}_${profile.providerSub.slice(0, 16)}`,
       email: normalizedEmail,
-      username: cleanHandle,
-      display_name: profile.displayName || cleanHandle,
+      username: tempHandle,
+      display_name: tempHandle,
+      real_name: oauthRealName,
+      username_set: 0,
       provider: profile.provider,
       provider_sub: profile.providerSub,
       avatar_url: profile.avatarUrl || null,
@@ -308,11 +311,14 @@ export async function upsertOAuthUser(
     const nextRole = ownerAdmin ? 'admin' : existing.role;
     const nextTier = ownerAdmin ? 'pro' : existing.tier;
     const nextIsTo = ownerAdmin ? 1 : existing.is_to || 0;
+    const nextRealName = existing.real_name || oauthRealName;
+    const publicDisplay = existing.username_set ? existing.username : existing.username || tempHandle;
     await env.DB.prepare(
-      'UPDATE users SET display_name = COALESCE(NULLIF(?, ""), display_name), avatar_url = COALESCE(?, avatar_url), provider = ?, provider_sub = ?, role = ?, tier = ?, is_to = ?, last_seen_at = ?, updated_at = ? WHERE id = ?'
+      'UPDATE users SET display_name = ?, real_name = COALESCE(real_name, ?), avatar_url = COALESCE(?, avatar_url), provider = ?, provider_sub = ?, role = ?, tier = ?, is_to = ?, last_seen_at = ?, updated_at = ? WHERE id = ?'
     )
       .bind(
-        profile.displayName,
+        publicDisplay,
+        nextRealName,
         profile.avatarUrl || null,
         profile.provider,
         profile.providerSub,
@@ -326,7 +332,8 @@ export async function upsertOAuthUser(
       .run();
     return {
       ...existing,
-      display_name: profile.displayName || existing.display_name,
+      display_name: publicDisplay,
+      real_name: nextRealName,
       avatar_url: profile.avatarUrl || existing.avatar_url,
       provider: profile.provider,
       provider_sub: profile.providerSub,
@@ -342,14 +349,17 @@ export async function upsertOAuthUser(
   const initialRole = ownerAdmin ? 'admin' : 'member';
   const initialTier = ownerAdmin ? 'pro' : 'free';
   const initialIsTo = ownerAdmin ? 1 : 0;
+  // Store OAuth real name privately in real_name; keep public username/display_name anonymous until user picks a username
   await env.DB.prepare(
-    'INSERT INTO users (id, email, username, display_name, provider, provider_sub, avatar_url, location, role, tier, is_to, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO users (id, email, username, display_name, real_name, username_set, provider, provider_sub, avatar_url, location, role, tier, is_to, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
     .bind(
       id,
       normalizedEmail,
-      cleanHandle,
-      profile.displayName || cleanHandle,
+      tempHandle,
+      tempHandle,
+      oauthRealName,
+      0,
       profile.provider,
       profile.providerSub,
       profile.avatarUrl || null,
@@ -366,8 +376,10 @@ export async function upsertOAuthUser(
   return {
     id,
     email: normalizedEmail,
-    username: cleanHandle,
-    display_name: profile.displayName || cleanHandle,
+    username: tempHandle,
+    display_name: tempHandle,
+    real_name: oauthRealName,
+    username_set: 0,
     provider: profile.provider,
     provider_sub: profile.providerSub,
     avatar_url: profile.avatarUrl || null,

@@ -9,9 +9,14 @@ import { Trophy } from 'lucide-react';
 interface StandingsTableProps {
   participants: TournamentParticipant[];
   gameSystem: GameSystem;
+  canViewRealNames?: boolean;
 }
 
-export function StandingsTable({ participants, gameSystem }: StandingsTableProps) {
+export function StandingsTable({
+  participants,
+  gameSystem,
+  canViewRealNames = false,
+}: StandingsTableProps) {
   const sorted = sortTournamentStandings(participants, gameSystem);
 
   return (
@@ -72,7 +77,14 @@ export function StandingsTable({ participants, gameSystem }: StandingsTableProps
                       alt={p.name}
                       className="h-7 w-7 rounded-sm object-cover border border-cyan-500/40 shrink-0"
                     />
-                    <span>{p.name}</span>
+                    <div>
+                      <span>{p.name}</span>
+                      {canViewRealNames && p.realName && (
+                        <div className="text-[10px] font-mono font-normal text-amber-300/90 mt-0.5">
+                          TO Only · {p.realName}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </td>
                 <td className="px-4 py-3 text-slate-400">{p.faction}</td>

@@ -29,8 +29,10 @@ export async function GET(req: Request) {
   let tier = session.tier;
   let isTo = Boolean(session.isTo);
   let location = session.location;
-  let displayName = session.displayName;
+  let displayName = session.username;
   let username = session.username;
+  let realName: string | null = session.realName || null;
+  let usernameSet = session.usernameSet !== undefined ? Boolean(session.usernameSet) : true;
 
   if (isOwnerAdminEmail(session.email)) {
     role = 'admin';
@@ -38,7 +40,7 @@ export async function GET(req: Request) {
     isTo = true;
   }
 
-  // Always hydrate latest role / tier / TO access from Cloudflare D1
+  // Always hydrate latest role / tier / TO access & username status from Cloudflare D1
   if (env.DB) {
     try {
       const dbUser = await env.DB.prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
@@ -49,8 +51,11 @@ export async function GET(req: Request) {
         tier = isOwnerAdminEmail(dbUser.email) ? 'pro' : dbUser.tier;
         isTo = isOwnerAdminEmail(dbUser.email) ? true : Boolean(dbUser.is_to);
         location = dbUser.location || location;
-        displayName = dbUser.display_name || displayName;
         username = dbUser.username || username;
+        // Public displayName is always the chosen username — never expose real_name publicly
+        displayName = dbUser.username || displayName;
+        realName = dbUser.real_name || null;
+        usernameSet = Boolean(dbUser.username_set);
         // Touch last_seen_at in background
         await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
           .bind(new Date().toISOString(), dbUser.id)
@@ -68,6 +73,8 @@ export async function GET(req: Request) {
       email: session.email,
       username,
       displayName,
+      realName,
+      usernameSet,
       provider: session.provider,
       role,
       tier,

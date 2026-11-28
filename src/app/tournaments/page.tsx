@@ -139,7 +139,8 @@ export default function TournamentsPage() {
       participants: [
         {
           id: `p_1_${Date.now()}`,
-          name: user?.displayName || 'Player 1',
+          name: user?.username || user?.displayName || 'Player 1',
+          realName: user?.realName,
           faction: gameSystem === 'w40k_11e' ? 'Adeptus Astartes' : 'Terran',
           rosterSummary: `Submitted Roster (${pointsCap} ${gameSystem === 'w40k_11e' ? 'pts' : 'M'})`,
           rosterPointsOrMinerals: pointsCap,
@@ -180,7 +181,8 @@ export default function TournamentsPage() {
           ...t.participants,
           {
             id: `reg_${Date.now()}`,
-            name: user?.displayName || 'Commander',
+            name: user?.username || user?.displayName || 'Commander',
+            realName: user?.realName,
             faction: army?.faction || (t.gameSystem === 'starcraft_tmg' ? 'Terran' : 'Adeptus Astartes'),
             rosterSummary: army ? `${army.name} (${army.cap})` : 'Registered List',
             rosterPointsOrMinerals: army?.cap || t.pointsCap,

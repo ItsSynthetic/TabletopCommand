@@ -34,6 +34,8 @@ interface AdminUserRow {
   email: string;
   username: string;
   display_name: string;
+  real_name?: string | null;
+  username_set?: number;
   provider: 'direct' | 'google' | 'apple';
   location: string;
   role: 'member' | 'moderator' | 'admin';
@@ -519,7 +521,12 @@ export default function AdminPage() {
                         return (
                           <tr key={u.id} className="text-slate-200">
                             <td className="py-3 pr-3">
-                              <div className="font-bold text-white">{u.display_name}</div>
+                              <div className="font-bold text-white">@{u.username}</div>
+                              {u.real_name && (
+                                <div className="text-[10px] font-mono text-amber-300/90">
+                                  Real Name: {u.real_name}
+                                </div>
+                              )}
                               <div className="text-[11px] font-mono text-slate-400">{u.email}</div>
                             </td>
                             <td className="py-3 pr-3 font-mono text-[11px] uppercase text-slate-300">
