@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  Shield,
   Swords,
   Trophy,
   Users,
@@ -17,12 +16,19 @@ import {
   PlayCircle,
   MessageSquare,
   Crown,
+  Settings,
 } from 'lucide-react';
 import { ByokModal } from './ByokModal';
-import { ENABLE_W40K_MODE } from '@/lib/constants';
-import { getStoredByokKey, getCurrentUser, getActiveMatch } from '@/lib/storage';
+import {
+  getStoredByokKey,
+  getCurrentUser,
+  getActiveMatch,
+  getSiteSettings,
+  isAdminUser,
+  getEffectiveUserRole,
+} from '@/lib/storage';
 import { getUserAvatar } from '@/lib/portraits';
-import { UserAccount, MatchRoom } from '@/lib/types';
+import { UserAccount, MatchRoom, SiteFeatureFlags } from '@/lib/types';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -30,22 +36,33 @@ export function Navbar() {
   const [hasByokKey, setHasByokKey] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
+  const [siteSettings, setSiteSettings] = useState<SiteFeatureFlags>(getSiteSettings());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    setHasByokKey(Boolean(getStoredByokKey()));
-    setCurrentUser(getCurrentUser());
-    setActiveMatch(getActiveMatch());
+    const refresh = () => {
+      setHasByokKey(Boolean(getStoredByokKey()));
+      setCurrentUser(getCurrentUser());
+      setActiveMatch(getActiveMatch());
+      setSiteSettings(getSiteSettings());
+    };
+    refresh();
+    window.addEventListener('tabletop-settings-changed', refresh);
+    return () => window.removeEventListener('tabletop-settings-changed', refresh);
   }, [showByokModal, pathname]);
 
+  const userRole = getEffectiveUserRole(currentUser);
+  const isAdmin = isAdminUser(currentUser);
+
   const navLinks = [
-    { href: '/', label: 'Play', icon: Swords },
-    { href: '/armies', label: 'My Armies', icon: Layers },
-    { href: '/tournaments', label: 'Tournaments', icon: Trophy },
-    { href: '/community', label: 'Community', icon: MessageSquare },
-    { href: '/clubs', label: 'Clubs', icon: Users },
-    { href: '/referee', label: 'Rules', icon: BookOpen },
-  ];
+    { href: '/', label: 'Play', icon: Swords, enabled: true },
+    { href: '/armies', label: 'My Armies', icon: Layers, enabled: true },
+    { href: '/tournaments', label: 'Tournaments', icon: Trophy, enabled: siteSettings.enableTournaments },
+    { href: '/community', label: 'Community', icon: MessageSquare, enabled: siteSettings.enableCommunity },
+    { href: '/clubs', label: 'Clubs', icon: Users, enabled: siteSettings.enableClubs },
+    { href: '/referee', label: 'Rules', icon: BookOpen, enabled: siteSettings.enableRules },
+    ...(isAdmin ? [{ href: '/admin', label: 'Admin', icon: Settings, enabled: true }] : []),
+  ].filter((link) => link.enabled);
 
   const isCurrentlyInActiveMatch =
     activeMatch && pathname?.toUpperCase() === `/MATCH/${activeMatch.roomCode.toUpperCase()}`;
@@ -54,17 +71,20 @@ export function Navbar() {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-[#2b3440] bg-[#15191f]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 h-16">
-          {/* Left: Brand Mark */}
+          {/* Left: Brand Mark with Custom Tabletop Command Logo */}
           <Link href="/" className="flex items-center space-x-3 group shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#d99b26]/70 bg-[#1f252d] shadow-sm">
-              <Shield className="h-5 w-5 text-[#d99b26]" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/logo.svg"
+              alt="Tabletop Command Logo"
+              className="h-9 w-9 shrink-0 group-hover:scale-105 transition-transform"
+            />
             <div className="leading-tight">
               <div className="flex items-center space-x-2">
                 <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
                   TABLETOP<span className="text-[#d99b26]">COMMAND</span>
                 </span>
-                {ENABLE_W40K_MODE && (
+                {siteSettings.enableW40k && (
                   <span className="hidden xl:inline rounded-sm bg-[#2a2117] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#d99b26] border border-[#524028]">
                     40K
                   </span>
@@ -139,6 +159,16 @@ export function Navbar() {
                 <User className="h-3.5 w-3.5" />
               )}
               <span>{currentUser ? currentUser.displayName : 'Sign In'}</span>
+              {userRole === 'admin' && (
+                <span className="rounded-sm bg-rose-600 px-1.5 py-0.5 text-[9px] text-white font-mono font-black">
+                  ADMIN
+                </span>
+              )}
+              {userRole === 'moderator' && (
+                <span className="rounded-sm bg-emerald-600 px-1.5 py-0.5 text-[9px] text-[#101418] font-mono font-black">
+                  MOD
+                </span>
+              )}
               {currentUser?.tier === 'pro' && (
                 <span className="inline-flex items-center space-x-0.5 rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] text-[#101418] font-mono font-black">
                   <Crown className="h-2.5 w-2.5" />

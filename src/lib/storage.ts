@@ -10,6 +10,8 @@ import {
   AuthProvider,
   ForumPost,
   ForumReply,
+  SiteRole,
+  SiteFeatureFlags,
 } from './types';
 import { SAMPLE_CLUBS, SAMPLE_TOURNAMENTS, SAMPLE_W40K_ARMIES, createDemoMatchRoom } from './seedData';
 import { createInitialW40kState } from './w40kEngine';
@@ -154,9 +156,9 @@ export function deleteMatch(roomCode: string): void {
   delete matches[normalized];
   saveAllMatches(matches);
   try {
-    const activeCode = localStorage.getItem('tabletop_command_active_match_code_v1');
+    const activeCode = localStorage.getItem(ACTIVE_MATCH_KEY);
     if (activeCode && activeCode.toUpperCase().trim() === normalized) {
-      localStorage.removeItem('tabletop_command_active_match_code_v1');
+      localStorage.removeItem(ACTIVE_MATCH_KEY);
     }
   } catch {
     // ignore
@@ -491,4 +493,94 @@ export function likeForumPost(postId: string): ForumPost[] {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
   }
   return updated;
+}
+
+export function deleteForumPost(postId: string): ForumPost[] {
+  const updated = getForumPosts().filter((p) => p.id !== postId);
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function togglePinForumPost(postId: string): ForumPost[] {
+  const updated = getForumPosts().map((p) =>
+    p.id === postId ? { ...p, isPinned: !p.isPinned } : p
+  );
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function toggleLockForumPost(postId: string): ForumPost[] {
+  const updated = getForumPosts().map((p) =>
+    p.id === postId ? { ...p, isLocked: !p.isLocked } : p
+  );
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+export function deleteForumReply(postId: string, replyId: string): ForumPost[] {
+  const updated = getForumPosts().map((p) =>
+    p.id === postId
+      ? { ...p, replies: p.replies.filter((r) => r.id !== replyId) }
+      : p
+  );
+  if (isClient) {
+    localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+  }
+  return updated;
+}
+
+// ==========================================
+// SITE ADMIN FEATURE FLAGS & ROLES (RBAC)
+// ==========================================
+
+const SITE_SETTINGS_KEY = 'tabletop_command_site_settings';
+
+export const DEFAULT_SITE_SETTINGS: SiteFeatureFlags = {
+  enableTournaments: true,
+  enableCommunity: true,
+  enableClubs: true,
+  enableRules: true,
+  enableQuickLog: true,
+  enableW40k: false,
+};
+
+export function getSiteSettings(): SiteFeatureFlags {
+  if (!isClient) return DEFAULT_SITE_SETTINGS;
+  try {
+    const raw = localStorage.getItem(SITE_SETTINGS_KEY);
+    if (!raw) return DEFAULT_SITE_SETTINGS;
+    return { ...DEFAULT_SITE_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_SITE_SETTINGS;
+  }
+}
+
+export function saveSiteSettings(partial: Partial<SiteFeatureFlags>): SiteFeatureFlags {
+  const updated: SiteFeatureFlags = { ...getSiteSettings(), ...partial };
+  if (isClient) {
+    localStorage.setItem(SITE_SETTINGS_KEY, JSON.stringify(updated));
+    window.dispatchEvent(new Event('tabletop-settings-changed'));
+  }
+  return updated;
+}
+
+export function getEffectiveUserRole(user?: UserAccount | null): SiteRole {
+  const active = user !== undefined ? user : getCurrentUser();
+  if (!active) return 'non_member';
+  return active.role || 'member';
+}
+
+export function isAdminUser(user?: UserAccount | null): boolean {
+  return getEffectiveUserRole(user) === 'admin';
+}
+
+export function canModerateCommunity(user?: UserAccount | null): boolean {
+  const role = getEffectiveUserRole(user);
+  return role === 'admin' || role === 'moderator';
 }

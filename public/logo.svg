@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Outer Machined Hexagonal Tabletop Tile -->
+  <polygon
+    points="32,3 57,17.5 57,46.5 32,61 7,46.5 7,17.5"
+    fill="#181d23"
+    stroke="#d99b26"
+    stroke-width="3.5"
+    stroke-linejoin="miter"
+  />
+  <!-- Inner Tactical Bevel -->
+  <polygon
+    points="32,9 51.5,20.2 51.5,43.8 32,55 12.5,43.8 12.5,20.2"
+    fill="#11151a"
+    stroke="#3a4654"
+    stroke-width="1.5"
+  />
+  <!-- Crossed Tabletop Command Chevrons / Swords -->
+  <path
+    d="M20 43 L44 19 M20 19 L44 43"
+    stroke="#3b9ec4"
+    stroke-width="3.5"
+    stroke-linecap="square"
+    opacity="0.9"
+  />
+  <!-- Central Brass Command Diamond / Objective Marker -->
+  <polygon
+    points="32,18 42,32 32,46 22,32"
+    fill="#d99b26"
+    stroke="#101418"
+    stroke-width="2"
+  />
+  <!-- Inner Core Pip -->
+  <circle cx="32" cy="32" r="3.5" fill="#101418" />
+</svg>

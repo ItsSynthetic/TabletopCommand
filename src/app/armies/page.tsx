@@ -15,6 +15,7 @@ import {
   getSavedArmies,
   saveUserArmy,
   deleteUserArmy,
+  getSiteSettings,
 } from '@/lib/storage';
 import { StarCraftArmyCatalogPicker } from '@/components/starcraft/StarCraftArmyCatalogPicker';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
@@ -122,15 +123,15 @@ export default function MyArmiesPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-tactical-800 bg-tactical-950 p-6 sm:p-8 shadow-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 tabletop-card-active rounded-md p-6">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-mono font-semibold text-cyan-400 uppercase tracking-widest mb-1.5">
+          <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#d99b26] uppercase tracking-widest mb-1.5">
             <Layers className="h-4 w-4" />
-            <span>Commander Armory & Saved Lists</span>
+            <span>Army Builder &amp; Saved Rosters</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-white">My Armies</h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Build, customize, and save your army compositions so you can search and load them instantly when starting any match.
+            Build, customize, and save your army lists so you can load them in one click when starting a match.
           </p>
         </div>
 
@@ -138,10 +139,10 @@ export default function MyArmiesPage() {
           {!user && (
             <button
               onClick={() => setShowAuthModal(true)}
-              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-cyan-300 border border-cyan-500/30 text-xs font-bold"
+              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] text-xs font-mono font-bold uppercase"
             >
-              <User className="h-4 w-4" />
-              <span>Sign In / Create Account</span>
+              <User className="h-4 w-4 text-[#d99b26]" />
+              <span>Sign In</span>
             </button>
           )}
           <button
@@ -151,22 +152,24 @@ export default function MyArmiesPage() {
               setMineralCapInput(1000);
               setBuilderMode('starcraft_tmg');
             }}
-            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-tactical-950 font-black text-xs shadow-lg shadow-cyan-500/20"
+            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
           >
             <Plus className="h-4 w-4" />
             <span>New StarCraft Army</span>
           </button>
-          <button
-            onClick={() => {
-              setEditingArmy(null);
-              setArmyNameInput('');
-              setBuilderMode('w40k_11e');
-            }}
-            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-tactical-950 font-black text-xs shadow-lg shadow-amber-500/20"
-          >
-            <Plus className="h-4 w-4" />
-            <span>New 40k Army</span>
-          </button>
+          {getSiteSettings().enableW40k && (
+            <button
+              onClick={() => {
+                setEditingArmy(null);
+                setArmyNameInput('');
+                setBuilderMode('w40k_11e');
+              }}
+              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-[#d99b26] border border-[#d99b26]/50 font-mono font-black text-xs uppercase"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New 40k Army</span>
+            </button>
+          )}
         </div>
       </div>
 

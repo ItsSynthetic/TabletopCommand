@@ -4,9 +4,10 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GameSystem, MatchRoom, MatchPhoto } from '@/lib/types';
-import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser, isProUser } from '@/lib/storage';
+import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser, isProUser, getSiteSettings } from '@/lib/storage';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2, Crown, Lock } from 'lucide-react';
 
 export default function QuickLogPage() {
@@ -129,9 +130,13 @@ export default function QuickLogPage() {
     }, 1200);
   };
 
+  if (!getSiteSettings().enableQuickLog) {
+    return <SectionDisabledNotice sectionName="Quick Log" />;
+  }
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 sm:p-8 shadow-2xl">
+      <div className="tabletop-card-active rounded-md p-6 sm:p-8">
         <div className="flex items-center space-x-3 mb-6 pb-4 border-b border-tactical-800">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
             <FileText className="h-6 w-6" />

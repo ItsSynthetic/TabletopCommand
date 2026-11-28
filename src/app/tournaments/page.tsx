@@ -11,7 +11,9 @@ import {
   signInOrRegisterUser,
   updateCurrentUser,
   getSavedArmies,
+  getSiteSettings,
 } from '@/lib/storage';
+import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { generateSwissPairings } from '@/lib/swissEngine';
 import {
   Trophy,
@@ -79,6 +81,10 @@ export default function TournamentsPage() {
   );
 
   const organizerStatus = user?.organizerStatus || 'none';
+
+  if (!getSiteSettings().enableTournaments) {
+    return <SectionDisabledNotice sectionName="Tournaments" />;
+  }
 
   const handleSubmitTOApplication = (e: React.FormEvent) => {
     e.preventDefault();

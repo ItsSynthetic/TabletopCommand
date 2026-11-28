@@ -5,11 +5,17 @@ import { RulebookManager } from '@/components/referee/RulebookManager';
 import { RefereeWidget } from '@/components/referee/RefereeWidget';
 import { GameSystem, RefereeChatMessage } from '@/lib/types';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { getSiteSettings } from '@/lib/storage';
+import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { BookOpen, Sparkles, Shield, Radio } from 'lucide-react';
 
 export default function RefereePage() {
   const [activeSystem, setActiveSystem] = useState<GameSystem>('starcraft_tmg');
   const [chatHistory, setChatHistory] = useState<RefereeChatMessage[]>([]);
+
+  if (!getSiteSettings().enableRules) {
+    return <SectionDisabledNotice sectionName="Rules" />;
+  }
 
   const handleAddChat = (msg: RefereeChatMessage) => {
     setChatHistory((prev) => [...prev, msg]);

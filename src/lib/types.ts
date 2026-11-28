@@ -426,6 +426,16 @@ export interface Club {
 export type SubscriptionTier = 'free' | 'pro';
 export type OrganizerAccessStatus = 'none' | 'pending' | 'approved';
 export type AuthProvider = 'direct' | 'google' | 'apple';
+export type SiteRole = 'admin' | 'moderator' | 'member' | 'non_member';
+
+export interface SiteFeatureFlags {
+  enableTournaments: boolean;
+  enableCommunity: boolean;
+  enableClubs: boolean;
+  enableRules: boolean;
+  enableQuickLog: boolean;
+  enableW40k: boolean;
+}
 
 export interface OrganizerApplication {
   clubName: string;
@@ -448,6 +458,7 @@ export interface UserAccount {
   email?: string;
   authProvider: AuthProvider;
   tier: SubscriptionTier;
+  role?: SiteRole; // 'admin' | 'moderator' | 'member'
   location: string; // e.g. "Melbourne, Victoria"
   avatarUrl?: string; // Primary leaderboard / profile avatar
   preferredPortraits?: PreferredPortraits; // Preferred VS portrait per StarCraft race
@@ -480,6 +491,7 @@ export interface ForumReply {
   id: string;
   authorId: string;
   authorName: string;
+  authorRole?: SiteRole;
   authorLocation?: string;
   content: string;
   createdAt: string;
@@ -493,9 +505,12 @@ export interface ForumPost {
   gameSystem: GameSystem | 'both';
   authorId: string;
   authorName: string;
+  authorRole?: SiteRole;
   authorLocation: string;
   attachedArmySummary?: string;
   likes: number;
+  isPinned?: boolean;
+  isLocked?: boolean;
   replies: ForumReply[];
   createdAt: string;
 }

@@ -619,6 +619,50 @@ export default function AuthAccountPage() {
                   {user.organizerStatus}
                 </span>
               </div>
+
+              {/* Site & Community Role Selector (Admin / Moderator / Member) */}
+              <div className="pt-3 border-t border-[#2b3440] space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-mono font-bold uppercase text-slate-300">
+                    Site &amp; Community Role
+                  </span>
+                  {(user.role || 'member') === 'admin' && (
+                    <Link
+                      href="/admin"
+                      className="text-[11px] font-mono font-bold text-[#d99b26] hover:underline uppercase"
+                    >
+                      Open Admin Console →
+                    </Link>
+                  )}
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['member', 'moderator', 'admin'] as const).map((r) => {
+                    const active = (user.role || 'member') === r;
+                    return (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => {
+                          const updated = updateCurrentUser({ role: r });
+                          if (updated) {
+                            setUser(updated);
+                            window.dispatchEvent(new Event('tabletop-settings-changed'));
+                            setNotice(`Role switched to ${r.toUpperCase()}.`);
+                            setTimeout(() => setNotice(''), 2500);
+                          }
+                        }}
+                        className={`py-1.5 px-2 rounded-sm font-mono text-[10px] font-bold uppercase border transition-colors ${
+                          active
+                            ? 'bg-[#d99b26] text-[#101418] border-[#d99b26]'
+                            : 'bg-[#14181e] text-slate-300 border-[#2b3440] hover:border-[#3a4654]'
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
             {/* Preferred Faction VS Portraits (3 Per Race) & Leaderboard Avatar */}

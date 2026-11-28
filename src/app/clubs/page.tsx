@@ -2,9 +2,10 @@
 
 import React, { useState } from 'react';
 import { Club, ClubMember } from '@/lib/types';
-import { getSavedClubs, saveClubs, getCurrentUser } from '@/lib/storage';
+import { getSavedClubs, saveClubs, getCurrentUser, getSiteSettings } from '@/lib/storage';
 import { getAvatarForPlayerName, getUserAvatar } from '@/lib/portraits';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import {
   Users,
   Trophy,
@@ -80,25 +81,29 @@ export default function ClubsPage() {
     setClubDesc('');
   };
 
+  if (!getSiteSettings().enableClubs) {
+    return <SectionDisabledNotice sectionName="Clubs & Elo Leaderboards" />;
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-tactical-800 bg-tactical-950 p-6 sm:p-8 shadow-2xl">
+      <div className="flex flex-wrap items-center justify-between gap-4 tabletop-card-active rounded-md p-6">
         <div>
-          <div className="flex items-center space-x-2 text-xs font-mono font-semibold text-amber-400 uppercase tracking-widest mb-1.5">
+          <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#d99b26] uppercase tracking-widest mb-1.5">
             <Users className="h-4 w-4" />
-            <span>Community Spaces & Competitive Ladders</span>
+            <span>Local Gaming Clubs &amp; Ladders</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">Club Hubs & Elo Rankings</h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-white">Clubs &amp; Elo Rankings</h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Private clubs, dual-system Elo ratings, faction win rates, and multi-week Escalation Leagues.
+            Private gaming clubs, player Elo ratings, faction win rates, and seasonal escalation leagues.
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
           <button
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-tactical-950 font-bold text-xs shadow-lg shadow-amber-500/20"
+            className="flex items-center space-x-2 px-4 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
           >
             <Plus className="h-4 w-4" />
             <span>Create Club</span>
@@ -109,9 +114,9 @@ export default function ClubsPage() {
       {/* Main Grid: Club Selector, Invite Code & Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left Column: Club Selector & Join Form */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Active Clubs List */}
-          <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-5 shadow-xl space-y-3">
+          <div className="tabletop-card rounded-md p-5 space-y-3">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
               Your Wargaming Clubs
             </h3>
@@ -141,24 +146,24 @@ export default function ClubsPage() {
           </div>
 
           {/* Join Club via Code */}
-          <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-5 shadow-xl">
+          <div className="tabletop-card rounded-md p-5">
             <div className="flex items-center space-x-2 mb-3">
-              <Key className="h-4 w-4 text-cyan-400" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
+              <Key className="h-4 w-4 text-[#d99b26]" />
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-slate-200">
                 Join with Invite Code
               </h3>
             </div>
             <form onSubmit={handleJoinClub} className="space-y-3">
               <input
                 type="text"
-                placeholder="e.g. CITADEL-40K"
+                placeholder="e.g. CITADEL-SC"
                 value={inviteCodeInput}
                 onChange={(e) => setInviteCodeInput(e.target.value)}
-                className="w-full rounded-xl border border-tactical-700 bg-tactical-900 px-3.5 py-2 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-cyan-500 focus:outline-none"
+                className="w-full rounded-sm border border-[#2b3440] bg-[#101418] px-3.5 py-2 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-[#d99b26] focus:outline-none"
               />
               <button
                 type="submit"
-                className="w-full py-2 rounded-xl bg-tactical-800 hover:bg-tactical-700 text-cyan-300 text-xs font-bold border border-cyan-500/30 transition-all"
+                className="w-full py-2 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 text-xs font-mono font-bold uppercase border border-[#3a4654] transition-colors"
               >
                 {joinSuccess ? 'Joined Club!' : 'Join Club'}
               </button>
@@ -166,14 +171,13 @@ export default function ClubsPage() {
           </div>
 
           {/* Escalation / Slow-Grow League Banner */}
-          <div className="rounded-3xl border border-tactical-800 bg-gradient-to-br from-tactical-950 via-tactical-900 to-tactical-950 p-5 shadow-xl">
-            <div className="flex items-center space-x-2 text-amber-400 text-xs font-bold mb-1">
+          <div className="tabletop-card rounded-md p-5 border-l-4 border-l-[#d99b26]">
+            <div className="flex items-center space-x-2 text-[#d99b26] text-xs font-mono font-bold uppercase mb-1">
               <Flame className="h-4 w-4" />
               <span>Slow-Grow Escalation League</span>
             </div>
             <p className="text-xs text-slate-300 leading-snug">
-              Week 3 Active: Army caps increase from 1000 pts / 500 Minerals to 1500 pts / 750 Minerals.
-              All casual and challenge games contribute to seasonal Elo.
+              Week 3 Active: Mineral caps step up from 500M to 750M. All casual and club matches contribute to seasonal Elo.
             </p>
           </div>
         </div>
@@ -181,7 +185,7 @@ export default function ClubsPage() {
         {/* Right Columns: Club Leaderboard & Stats */}
         <div className="lg:col-span-2 space-y-6">
           {activeClub && (
-            <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 shadow-xl">
+            <div className="tabletop-card rounded-md p-6">
               <div className="flex flex-wrap items-center justify-between pb-4 mb-4 border-b border-tactical-800 gap-2">
                 <div>
                   <h2 className="text-lg font-black text-white">{activeClub.name}</h2>
