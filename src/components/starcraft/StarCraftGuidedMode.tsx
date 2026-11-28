@@ -61,6 +61,7 @@ interface StarCraftGuidedModeProps {
   isHostDevice?: boolean;
   activeViewerPlayer?: PlayerIndex;
   onUpdateState: (newState: StarCraftGameState, logMessage?: string) => void;
+  onRequestEndMatch?: () => void;
   onSelectUnitForContext?: (unitName: string) => void;
 }
 
@@ -73,6 +74,7 @@ export function StarCraftGuidedMode({
   isHostDevice = true,
   activeViewerPlayer = 1,
   onUpdateState,
+  onRequestEndMatch,
   onSelectUnitForContext,
 }: StarCraftGuidedModeProps) {
   // If setup is not completed, display the Pre-Game Setup Wizard first!
@@ -178,6 +180,7 @@ export function StarCraftGuidedMode({
   const [declaredAction2, setDeclaredAction2] = useState<string>('');
   const [pendingAction, setPendingAction] = useState<PendingActionType | null>(null);
   const [triggeringEffectId, setTriggeringEffectId] = useState<string | null>(null);
+  const [cardErrorNotice, setCardErrorNotice] = useState<string>('');
   const [undoStack, setUndoStack] = useState<StarCraftGameState[]>([]);
   const [lastSyncNotice, setLastSyncNotice] = useState<{
     autoApplied: string;
@@ -623,15 +626,17 @@ export function StarCraftGuidedMode({
     );
   };
 
-  // Reset / Re-run Army Setup
+  // Reset / Re-run Army Setup (uses 2-step End/Cancel Modal if provided)
   const handleResetToSetup = () => {
-    if (confirm('Re-run Pre-Game Setup to redefine armies, mission, and initiative?')) {
-      const next = {
-        ...state,
-        setupCompleted: false,
-      };
-      onUpdateState(next, 'Reset match to Pre-Game Setup.');
+    if (onRequestEndMatch) {
+      onRequestEndMatch();
+      return;
     }
+    const next = {
+      ...state,
+      setupCompleted: false,
+    };
+    onUpdateState(next, 'Reset match to Pre-Game Setup.');
   };
 
   // Modify Objective Presence (3" Radius) — strictly clamped to player's living board Supply (+2 per Massive unit)
@@ -669,15 +674,31 @@ export function StarCraftGuidedMode({
     onUpdateState(next);
   };
 
-  // Play Tactical Card
+  // Play Tactical Card (Undo-able & inline notice instead of raw alert)
   const handlePlayCard = (cardId: string, player: PlayerIndex) => {
+    setCardErrorNotice('');
     const res = playTacticalCard(state, cardId, player);
     if (res.success) {
-      onUpdateState(res.newState, res.message);
+      commitState(
+        res.newState,
+        res.message,
+        res.message,
+        `Reveal the played Tactical Card on the table and apply its effect.`
+      );
     } else {
-      alert(res.message);
+      setCardErrorNotice(res.message);
+      setTimeout(() => setCardErrorNotice(''), 3500);
     }
   };
+
+  const p1SurvivingUnits = state.p1Units.filter((u) => u.modelCount > 0).length;
+  const p2SurvivingUnits = state.p2Units.filter((u) => u.modelCount > 0).length;
+  const opponentReadyUnits = opponentUnits.filter(
+    (u) => u.modelCount > 0 && !u.isActivatedThisRound
+  ).length;
+  const activeReadyUnits = activeUnits.filter(
+    (u) => u.modelCount > 0 && !u.isActivatedThisRound
+  ).length;
 
   const viewerHand = activeViewerPlayer === 1 ? state.p1Hand : state.p2Hand;
   const viewerGas = activeViewerPlayer === 1 ? state.p1Vespene : state.p2Vespene;
@@ -759,15 +780,17 @@ export function StarCraftGuidedMode({
 
             <button
               onClick={() => {
-                if (confirm('End this match now and calculate final Victory Points & Match Points?')) {
+                if (onRequestEndMatch) {
+                  onRequestEndMatch();
+                } else {
                   commitState({ ...state, matchCompleted: true }, 'Match ended and finalized.');
                 }
               }}
               className="flex items-center space-x-1 px-2.5 py-1.5 rounded-sm bg-[#240e13] hover:bg-[#36141b] text-rose-300 text-xs font-mono font-bold uppercase border border-rose-500/40 transition-colors"
-              title="Conclude match and show final scoreboard"
+              title="End, concede, restart setup, or cancel match"
             >
               <Trophy className="h-3.5 w-3.5" />
-              <span>END</span>
+              <span>END / CANCEL</span>
             </button>
           </div>
         </div>
@@ -977,9 +1000,86 @@ export function StarCraftGuidedMode({
       )}
 
       {/* ======================================================== */}
+      {/* BATTLEFIELD WIPEOUT (TABLING) AUTO-DETECTION BANNER      */}
+      {/* ======================================================== */}
+      {(p1SurvivingUnits === 0 || p2SurvivingUnits === 0) &&
+        (state.p1Units.length > 0 || state.p2Units.length > 0) && (
+          <div className="sc-console rounded-md p-4 border-2 border-[#38f288] bg-emerald-950/35 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-0.5">
+              <span className="font-mono text-[10px] font-black uppercase tracking-widest text-[#38f288] block">
+                BATTLEFIELD WIPEOUT (ARMY TABLED)
+              </span>
+              <h3 className="text-sm sm:text-base font-black text-white">
+                {p1SurvivingUnits === 0
+                  ? `All of ${p1Name}'s squads have been eliminated! ${p2Name} controls the battlefield!`
+                  : `All of ${p2Name}'s squads have been eliminated! ${p1Name} controls the battlefield!`}
+              </h3>
+              <p className="text-xs text-slate-300">
+                In StarCraft: TMG, once one army has 0 surviving models on the table, you may immediately score final objectives and conclude the match (or tap Undo if the last casualty was a mistake).
+              </p>
+            </div>
+            <div className="flex items-center space-x-2">
+              {undoStack.length > 0 && (
+                <button
+                  onClick={handleUndo}
+                  className="px-3 py-2 rounded-sm bg-[#1a180d] hover:bg-[#292412] text-amber-300 text-xs font-mono font-bold border border-amber-500/40"
+                >
+                  Undo
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  const res = resolveStarCraftRoundEnd(state);
+                  commitState(
+                    { ...res.newState, matchCompleted: true },
+                    'Army tabled! Final objectives scored and match concluded.'
+                  );
+                }}
+                className="flex items-center space-x-1.5 px-4 py-2 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono text-xs font-black uppercase shadow-lg"
+              >
+                <Trophy className="h-4 w-4" />
+                <span>Score Final Objectives &amp; Finish Match</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+      {/* ======================================================== */}
       {/* STEP-BY-STEP GUIDED INSTRUCTION CARD                    */}
       {/* ======================================================== */}
-      <div className="sc-console-active rounded-md p-5">
+      <div className="sc-console-active rounded-md p-5 space-y-4">
+        {/* Visual 4-Step Activation Progress Stepper */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pb-3 border-b border-[#183446]">
+          {[
+            { id: 'select_unit', num: 1, label: 'Select Squad' },
+            { id: 'action_1', num: 2, label: 'Action 1' },
+            { id: 'action_2', num: 3, label: 'Action 2' },
+            { id: 'casualty_resolution', num: 4, label: 'Verify & Finish' },
+          ].map((s) => {
+            const stepOrder = ['select_unit', 'action_1', 'action_2', 'casualty_resolution', 'pass_or_continue', 'round_scoring'];
+            const currentIdx = stepOrder.indexOf(currentStep);
+            const targetIdx = stepOrder.indexOf(s.id);
+            const isActive = currentStep === s.id;
+            const isDone = currentIdx > targetIdx;
+            return (
+              <div
+                key={s.id}
+                className={`px-2.5 py-1.5 rounded-sm font-mono text-[10px] font-bold uppercase flex items-center justify-between border ${
+                  isActive
+                    ? 'bg-cyan-500 text-[#050a0e] border-cyan-300 shadow-sm'
+                    : isDone
+                    ? 'bg-[#09221d] text-[#38f288] border-emerald-500/40'
+                    : 'bg-[#07131c] text-slate-500 border-[#142838]'
+                }`}
+              >
+                <span>
+                  {s.num}. {s.label}
+                </span>
+                {isDone && <CheckCircle2 className="h-3 w-3 shrink-0" />}
+              </div>
+            );
+          })}
+        </div>
         {/* STEP A: SELECT READY SQUAD */}
         {currentStep === 'select_unit' && (
           <div className="space-y-4">
@@ -1184,21 +1284,33 @@ export function StarCraftGuidedMode({
         {/* STEP C: ACTION 2 */}
         {currentStep === 'action_2' && selectedUnit && (
           <div className="space-y-4">
-            <div className="flex items-start space-x-3">
-              <div className="h-9 w-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 mt-0.5">
-                <Swords className="h-5 w-5" />
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex items-start space-x-3">
+                <div className="h-9 w-9 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0 mt-0.5">
+                  <Swords className="h-5 w-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400">
+                    Step 3 of 4: Declare Action 2 for {selectedUnit.name}
+                  </span>
+                  <h3 className="text-base font-bold text-white">
+                    Action 1 ({declaredAction1}) completed!
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                    Choose your squad&apos;s second action below (or finish early to complete this squad&apos;s activation).
+                  </p>
+                </div>
               </div>
-              <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-400">
-                  Step 3 of 4: Declare Action 2 for {selectedUnit.name}
-                </span>
-                <h3 className="text-base font-bold text-white">
-                  Action 1 ({declaredAction1}) completed!
-                </h3>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  Choose your squad&apos;s second action below (or finish early to complete this squad&apos;s activation).
-                </p>
-              </div>
+
+              {!pendingAction && undoStack.length > 0 && (
+                <button
+                  onClick={handleUndo}
+                  className="flex items-center space-x-1 px-2.5 py-1.5 rounded-sm bg-[#0c1b26] hover:bg-[#132939] text-amber-300 hover:text-white text-xs font-mono border border-amber-500/40"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Re-do Action 1</span>
+                </button>
+              )}
             </div>
 
             {pendingAction ? (
@@ -1426,7 +1538,7 @@ export function StarCraftGuidedMode({
                 className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#1a180d] hover:bg-[#292412] disabled:opacity-35 text-amber-300 font-mono font-bold text-xs border border-amber-500/40"
               >
                 <Undo2 className="h-4 w-4" />
-                <span>UNDO LAST CHANGE</span>
+                <span>UNDO / BACK TO ACTION 2</span>
               </button>
 
               <button
@@ -1443,22 +1555,41 @@ export function StarCraftGuidedMode({
         {/* STEP E: PASS OR CONTINUE TO NEXT PLAYER */}
         {currentStep === 'pass_or_continue' && (
           <div className="space-y-4 text-center py-3">
-            <div className="max-w-md mx-auto space-y-2">
+            <div className="max-w-lg mx-auto space-y-2">
               <h3 className="text-lg font-bold text-white">Squad Activation Complete!</h3>
-              <p className="text-xs text-slate-300 leading-relaxed">
-                In StarCraft: TMG alternating activations, you now hand the turn to <strong>{opponentPlayerName}</strong> so they can activate one of their ready squads.
-                Or, if you have no ready squads or wish to claim the <strong>First Player Token</strong> for next round, you can declare a Strategic Pass!
-              </p>
+              {opponentReadyUnits === 0 && activeReadyUnits > 0 ? (
+                <div className="p-3 rounded-sm bg-cyan-950/35 border border-cyan-500/40 text-xs text-cyan-200 leading-relaxed">
+                  <strong>Helpful Note:</strong> {opponentPlayerName} has <strong>0 ready squads remaining</strong> this round, while you still have <strong>{activeReadyUnits} ready squad(s)</strong>. You can keep activating your next squad right away, or declare a Strategic Pass!
+                </div>
+              ) : (
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  In StarCraft: TMG alternating activations, you now hand the turn to <strong>{opponentPlayerName}</strong> so they can activate one of their ready squads ({opponentReadyUnits} ready).
+                  Or, if you wish to claim the <strong>First Player Token</strong> for next round, you can declare a Strategic Pass!
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <button
-                onClick={handleContinueToOpponent}
-                className="flex items-center space-x-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-tactical-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all"
-              >
-                <span>Continue to {opponentPlayerName}&apos;s Turn</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              {opponentReadyUnits === 0 && activeReadyUnits > 0 ? (
+                <button
+                  onClick={() => {
+                    const next = { ...state, currentGuidedStep: 'select_unit' as GuidedWorkflowStep };
+                    commitState(next, `${activePlayerName} continues activating remaining ready squads.`);
+                  }}
+                  className="flex items-center space-x-2 px-6 py-3 rounded-sm bg-cyan-400 hover:bg-cyan-300 text-[#050a0e] font-mono font-black text-xs uppercase shadow-lg"
+                >
+                  <span>Keep Activating My Next Squad ({activeReadyUnits} Ready)</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <button
+                  onClick={handleContinueToOpponent}
+                  className="flex items-center space-x-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-cyan-400 hover:from-cyan-400 hover:to-cyan-300 text-tactical-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all"
+                >
+                  <span>Continue to {opponentPlayerName}&apos;s Turn</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              )}
 
               <button
                 onClick={handleDeclarePass}
@@ -1472,64 +1603,154 @@ export function StarCraftGuidedMode({
         )}
 
         {/* STEP F: ROUND SCORING & HARVEST */}
-        {currentStep === 'round_scoring' && (
-          <div className="space-y-4">
-            <div className="flex items-start space-x-3">
-              <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
-                <Target className="h-5 w-5" />
-              </div>
-              <div>
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                  Round {state.activeRound} Complete: Harvest & Objective Scoring
-                </span>
-                <h3 className="text-base font-bold text-white">
-                  Score Objectives (3&quot; Radius Supply Rule)
-                </h3>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  Review the battlefield objective markers. Each marker is awarded to the player with greater total Supply within 3 inches.
-                  Controlling an objective awards Victory Points and +1 Vespene Gas!
-                </p>
-              </div>
-            </div>
+        {currentStep === 'round_scoring' && (() => {
+          const pendingP1Vp = state.objectives
+            .filter((o) => o.controlledBy === 1)
+            .reduce((s, o) => s + o.vpValue, 0);
+          const pendingP2Vp = state.objectives
+            .filter((o) => o.controlledBy === 2)
+            .reduce((s, o) => s + o.vpValue, 0);
+          const pendingP1Gas = 1 + state.objectives.filter((o) => o.controlledBy === 1).length;
+          const pendingP2Gas = 1 + state.objectives.filter((o) => o.controlledBy === 2).length;
+          const isFinalRound = state.activeRound >= (state.mapConfig?.maxRounds || state.maxRounds || 5);
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-              {state.objectives.map((obj) => (
-                <div
-                  key={obj.id}
-                  className="p-3.5 rounded-2xl bg-tactical-900 border border-tactical-800 text-xs flex items-center justify-between"
-                >
-                  <div>
-                    <span className="font-bold text-white block">{obj.name}</span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      {p1Name}: {obj.p1SupplyWithin3} Supply vs {p2Name}: {obj.p2SupplyWithin3} Supply
-                    </span>
-                  </div>
-                  <span
-                    className={`font-bold font-mono text-xs px-2.5 py-1 rounded-lg ${
+          return (
+            <div className="space-y-4">
+              <div className="flex items-start space-x-3">
+                <div className="h-9 w-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0 mt-0.5">
+                  <Target className="h-5 w-5" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
+                    Round {state.activeRound} Complete: Harvest &amp; Objective Scoring
+                  </span>
+                  <h3 className="text-base font-bold text-white">
+                    Verify Objective Control (3&quot; Radius Supply Rule)
+                  </h3>
+                  <p className="text-xs text-slate-300 mt-1 leading-relaxed">
+                    Measure 3 inches around each Objective Marker on the table. Use the <strong>- / +</strong> Supply buttons below to set each player&apos;s surviving Supply within 3&quot; before locking in the round score!
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {state.objectives.map((obj) => (
+                  <div
+                    key={obj.id}
+                    className={`p-3.5 rounded-sm border text-xs space-y-2.5 ${
                       obj.controlledBy === 1
-                        ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
+                        ? 'border-cyan-500/50 bg-cyan-950/20'
                         : obj.controlledBy === 2
-                        ? 'bg-purple-950 text-purple-300 border border-purple-800'
-                        : 'bg-tactical-800 text-amber-400 border border-tactical-700'
+                        ? 'border-purple-500/50 bg-purple-950/20'
+                        : 'border-[#183446] bg-[#07131c]'
                     }`}
                   >
-                    {obj.controlledBy === 1 ? `${p1Name} Controls` : obj.controlledBy === 2 ? `${p2Name} Controls` : 'Contested'}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-white block">{obj.name}</span>
+                        <span className="text-[10px] font-mono text-amber-400">
+                          +{obj.vpValue} VP / +1 Vespene Gas
+                        </span>
+                      </div>
+                      <span
+                        className={`font-bold font-mono text-[11px] px-2 py-0.5 rounded-sm border ${
+                          obj.controlledBy === 1
+                            ? 'bg-cyan-950 text-cyan-300 border-cyan-500/50'
+                            : obj.controlledBy === 2
+                            ? 'bg-purple-950 text-purple-300 border-purple-500/50'
+                            : 'bg-tactical-900 text-amber-300 border-tactical-700'
+                        }`}
+                      >
+                        {obj.controlledBy === 1
+                          ? `${p1Name} Controls`
+                          : obj.controlledBy === 2
+                          ? `${p2Name} Controls`
+                          : 'Contested (0 VP)'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-sm bg-[#050a0e] border border-[#142838]">
+                      <div className="flex items-center space-x-1.5">
+                        <span className="text-[10px] text-slate-300 font-medium">{p1Name.split(' ')[0]}:</span>
+                        <button
+                          type="button"
+                          onClick={() => handleModifyObjectiveSupply(obj.id, 1, -1)}
+                          className="h-7 w-7 rounded-sm bg-[#0d2230] hover:bg-[#16384f] text-slate-200 font-mono font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="w-5 text-center font-mono font-black text-cyan-400">
+                          {obj.p1SupplyWithin3}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleModifyObjectiveSupply(obj.id, 1, 1)}
+                          className="h-7 w-7 rounded-sm bg-[#0d2230] hover:bg-[#16384f] text-slate-200 font-mono font-bold"
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      <span className="text-slate-600 font-mono font-bold text-[10px]">VS</span>
+
+                      <div className="flex items-center space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleModifyObjectiveSupply(obj.id, 2, -1)}
+                          className="h-7 w-7 rounded-sm bg-[#0d2230] hover:bg-[#16384f] text-slate-200 font-mono font-bold"
+                        >
+                          -
+                        </button>
+                        <span className="w-5 text-center font-mono font-black text-purple-400">
+                          {obj.p2SupplyWithin3}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleModifyObjectiveSupply(obj.id, 2, 1)}
+                          className="h-7 w-7 rounded-sm bg-[#0d2230] hover:bg-[#16384f] text-slate-200 font-mono font-bold"
+                        >
+                          +
+                        </button>
+                        <span className="text-[10px] text-slate-300 font-medium">{p2Name.split(' ')[0]}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Live Harvest & Scoring Preview Box */}
+              <div className="p-3 rounded-sm bg-emerald-950/30 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                <span className="text-[#38f288] font-bold uppercase">
+                  Round {state.activeRound} Harvest Preview:
+                </span>
+                <div className="flex flex-wrap items-center gap-4 text-white">
+                  <span>
+                    {p1Name}: <strong className="text-cyan-300">+{pendingP1Vp} VP</strong> &amp;{' '}
+                    <strong className="text-emerald-300">+{pendingP1Gas} Gas</strong>
+                  </span>
+                  <span>
+                    {p2Name}: <strong className="text-purple-300">+{pendingP2Vp} VP</strong> &amp;{' '}
+                    <strong className="text-emerald-300">+{pendingP2Gas} Gas</strong>
                   </span>
                 </div>
-              ))}
-            </div>
+              </div>
 
-            <div className="flex justify-end pt-3 border-t border-tactical-800">
-              <button
-                onClick={handleScoreRound}
-                className="flex items-center space-x-2 px-8 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-tactical-950 font-extrabold text-xs shadow-lg shadow-cyan-500/20 transition-all"
-              >
-                <span>Score Objectives, Harvest Gas & Start Round {state.activeRound + 1}</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              <div className="flex justify-end pt-3 border-t border-tactical-800">
+                <button
+                  onClick={handleScoreRound}
+                  className="flex items-center space-x-2 px-8 py-3 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase tracking-wider shadow-lg transition-all"
+                >
+                  <span>
+                    {isFinalRound
+                      ? `Score Final Round ${state.activeRound} & Complete Match`
+                      : `Confirm Score, Harvest Gas & Start Round ${state.activeRound + 1}`}
+                  </span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* ======================================================== */}
@@ -1565,19 +1786,19 @@ export function StarCraftGuidedMode({
                 </span>
               </div>
 
-              <div className="flex items-center justify-between text-xs py-1 px-2 rounded-xl bg-tactical-950/70 border border-tactical-800">
+              <div className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-tactical-950/70 border border-tactical-800">
                 <div className="flex items-center space-x-1.5">
-                  <span className="text-[10px] text-slate-400">{p1Name}:</span>
-                  <span className="font-mono font-bold text-cyan-400">{obj.p1SupplyWithin3}</span>
+                  <span className="text-[10px] text-slate-400">{p1Name.split(' ')[0]}:</span>
                   <button
                     onClick={() => handleModifyObjectiveSupply(obj.id, 1, -1)}
-                    className="h-4 w-4 rounded bg-tactical-800 text-slate-300 text-[10px]"
+                    className="h-7 w-7 rounded bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-mono text-xs font-bold"
                   >
                     -
                   </button>
+                  <span className="w-5 text-center font-mono font-bold text-cyan-400">{obj.p1SupplyWithin3}</span>
                   <button
                     onClick={() => handleModifyObjectiveSupply(obj.id, 1, 1)}
-                    className="h-4 w-4 rounded bg-tactical-800 text-slate-300 text-[10px]"
+                    className="h-7 w-7 rounded bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-mono text-xs font-bold"
                   >
                     +
                   </button>
@@ -1588,18 +1809,18 @@ export function StarCraftGuidedMode({
                 <div className="flex items-center space-x-1.5">
                   <button
                     onClick={() => handleModifyObjectiveSupply(obj.id, 2, -1)}
-                    className="h-4 w-4 rounded bg-tactical-800 text-slate-300 text-[10px]"
+                    className="h-7 w-7 rounded bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-mono text-xs font-bold"
                   >
                     -
                   </button>
+                  <span className="w-5 text-center font-mono font-bold text-purple-400">{obj.p2SupplyWithin3}</span>
                   <button
                     onClick={() => handleModifyObjectiveSupply(obj.id, 2, 1)}
-                    className="h-4 w-4 rounded bg-tactical-800 text-slate-300 text-[10px]"
+                    className="h-7 w-7 rounded bg-tactical-800 hover:bg-tactical-700 text-slate-200 font-mono text-xs font-bold"
                   >
                     +
                   </button>
-                  <span className="font-mono font-bold text-purple-400">{obj.p2SupplyWithin3}</span>
-                  <span className="text-[10px] text-slate-400">{p2Name}:</span>
+                  <span className="text-[10px] text-slate-400">{p2Name.split(' ')[0]}</span>
                 </div>
               </div>
             </div>
@@ -1631,6 +1852,12 @@ export function StarCraftGuidedMode({
             </button>
           </div>
         </div>
+
+        {cardErrorNotice && (
+          <div className="mb-3 p-2.5 rounded-sm bg-rose-950/50 border border-rose-500/40 text-xs text-rose-200 font-semibold">
+            {cardErrorNotice}
+          </div>
+        )}
 
         {showPrivateCards ? (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

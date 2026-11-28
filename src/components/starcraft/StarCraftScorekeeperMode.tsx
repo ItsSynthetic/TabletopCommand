@@ -32,6 +32,7 @@ interface StarCraftScorekeeperModeProps {
   p1Faction: string;
   p2Faction: string;
   onUpdateState: (newState: StarCraftGameState, logMessage?: string) => void;
+  onRequestEndMatch?: () => void;
 }
 
 export function StarCraftScorekeeperMode({
@@ -41,6 +42,7 @@ export function StarCraftScorekeeperMode({
   p1Faction,
   p2Faction,
   onUpdateState,
+  onRequestEndMatch,
 }: StarCraftScorekeeperModeProps) {
   const [undoStack, setUndoStack] = useState<StarCraftGameState[]>([]);
   const [roundNotice, setRoundNotice] = useState<string>('');
@@ -244,6 +246,16 @@ export function StarCraftScorekeeperMode({
             </span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
+
+          {onRequestEndMatch && (
+            <button
+              onClick={onRequestEndMatch}
+              className="flex items-center space-x-1 px-3 py-2 rounded-sm bg-[#240e13] hover:bg-[#36141b] text-rose-300 text-xs font-mono font-bold uppercase border border-rose-500/40"
+            >
+              <Trophy className="h-3.5 w-3.5" />
+              <span>End / Cancel</span>
+            </button>
+          )}
         </div>
       </div>
 

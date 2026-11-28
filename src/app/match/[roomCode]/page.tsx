@@ -11,8 +11,9 @@ import {
   StarCraftGameState,
   RefereeChatMessage,
 } from '@/lib/types';
-import { getMatchByRoomCode, saveMatch, setActiveMatchRoomCode } from '@/lib/storage';
+import { getMatchByRoomCode, saveMatch, setActiveMatchRoomCode, deleteMatch } from '@/lib/storage';
 import { subscribeToMatchRoom } from '@/lib/supabase';
+import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { W40kGuidedMode } from '@/components/w40k/W40kGuidedMode';
 import { W40kScorekeeperMode } from '@/components/w40k/W40kScorekeeperMode';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
@@ -24,6 +25,7 @@ import { RefereeWidget } from '@/components/referee/RefereeWidget';
 import { QrCodeModal } from '@/components/QrCodeModal';
 import { BattleSplashModal } from '@/components/BattleSplashModal';
 import { MatchPhotoModal } from '@/components/MatchPhotoModal';
+import { EndMatchConfirmModal, EndMatchActionType } from '@/components/EndMatchConfirmModal';
 import {
   Shield,
   Radio,
@@ -34,6 +36,7 @@ import {
   Camera,
   Swords,
   PauseCircle,
+  XOctagon,
 } from 'lucide-react';
 
 export default function MatchRoomPage() {
@@ -47,6 +50,7 @@ export default function MatchRoomPage() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [showSplashModal, setShowSplashModal] = useState(false);
+  const [showEndMatchModal, setShowEndMatchModal] = useState(false);
   const [showRefereeDrawer, setShowRefereeDrawer] = useState(false);
   const [showRosterBuilder, setShowRosterBuilder] = useState(false);
   const [selectedUnitForContext, setSelectedUnitForContext] = useState<string>('');
@@ -154,6 +158,45 @@ export default function MatchRoomPage() {
     }
 
     handleUpdateMatchState(updated, logEntry);
+  };
+
+  // Handle double-checked End / Concede / Restart / Cancel match actions
+  const handleConfirmEndMatchAction = (action: EndMatchActionType) => {
+    setShowEndMatchModal(false);
+
+    if (action === 'cancel_abandon') {
+      deleteMatch(match.roomCode);
+      setActiveMatchRoomCode(null);
+      router.push('/');
+      return;
+    }
+
+    if (match.starcraftState) {
+      const sc = { ...match.starcraftState };
+      if (action === 'restart_setup') {
+        sc.setupCompleted = false;
+        sc.matchCompleted = false;
+        handleUpdateStarCraftState(sc, 'Pre-Game Setup restarted by players.');
+        return;
+      }
+      if (action === 'concede_p1_wins') {
+        sc.p1Vp = Math.max(sc.p1Vp, sc.p2Vp + 5, 15);
+      } else if (action === 'concede_p2_wins') {
+        sc.p2Vp = Math.max(sc.p2Vp, sc.p1Vp + 5, 15);
+      }
+      const mp = calculateStarCraftMatchPoints(sc.p1Vp, sc.p2Vp);
+      sc.p1MatchPoints = mp.p1Mp;
+      sc.p2MatchPoints = mp.p2Mp;
+      sc.matchCompleted = true;
+      handleUpdateStarCraftState(
+        sc,
+        action === 'concede_p1_wins'
+          ? `${match.p2Name} conceded. ${match.p1Name} wins!`
+          : action === 'concede_p2_wins'
+          ? `${match.p1Name} conceded. ${match.p2Name} wins!`
+          : `Match concluded early (${match.p1Name} ${sc.p1Vp} VP vs ${match.p2Name} ${sc.p2Vp} VP).`
+      );
+    }
   };
 
   // Add Referee message
@@ -307,6 +350,18 @@ export default function MatchRoomPage() {
             <Layers className="h-4 w-4" />
             <span className="hidden sm:inline">Rosters</span>
           </button>
+
+          {/* End / Cancel Match Early Button (with 2-Step Double-Check Modal) */}
+          {match.status !== 'completed' && !match.starcraftState?.matchCompleted && (
+            <button
+              onClick={() => setShowEndMatchModal(true)}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#240e13] hover:bg-[#36141b] text-rose-300 text-xs font-mono font-bold border border-rose-500/40 transition-colors"
+              title="End, concede, restart setup, or cancel match"
+            >
+              <XOctagon className="h-4 w-4" />
+              <span>End / Cancel</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -446,6 +501,7 @@ export default function MatchRoomPage() {
                 p2Faction={match.p2Faction}
                 activeViewerPlayer={activeViewer}
                 onUpdateState={handleUpdateStarCraftState}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
                 onSelectUnitForContext={(uName) => {
                   setSelectedUnitForContext(uName);
                   setShowRefereeDrawer(true);
@@ -459,6 +515,7 @@ export default function MatchRoomPage() {
                 p1Faction={match.p1Faction}
                 p2Faction={match.p2Faction}
                 onUpdateState={handleUpdateStarCraftState}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
               />
             )
           )}
@@ -591,6 +648,23 @@ export default function MatchRoomPage() {
               p2PortraitUrl: p2Img,
             });
           }}
+        />
+      )}
+      {/* 2-Step Double-Checked End / Concede / Cancel Match Modal */}
+      {showEndMatchModal && (
+        <EndMatchConfirmModal
+          roomCode={match.roomCode}
+          roundNumber={match.roundNumber}
+          maxRounds={match.maxRounds}
+          p1Name={match.p1Name}
+          p2Name={match.p2Name}
+          p1Faction={match.p1Faction}
+          p2Faction={match.p2Faction}
+          p1Vp={match.starcraftState?.p1Vp ?? 0}
+          p2Vp={match.starcraftState?.p2Vp ?? 0}
+          isPreGameSetup={!is40k && !match.starcraftState?.setupCompleted}
+          onConfirmAction={handleConfirmEndMatchAction}
+          onClose={() => setShowEndMatchModal(false)}
         />
       )}
     </div>

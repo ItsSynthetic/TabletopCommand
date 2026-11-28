@@ -147,6 +147,22 @@ export function saveMatch(match: MatchRoom): void {
   saveAllMatches(matches);
 }
 
+export function deleteMatch(roomCode: string): void {
+  if (!isClient) return;
+  const normalized = roomCode.toUpperCase().trim();
+  const matches = getSavedMatches();
+  delete matches[normalized];
+  saveAllMatches(matches);
+  try {
+    const activeCode = localStorage.getItem('tabletop_command_active_match_code_v1');
+    if (activeCode && activeCode.toUpperCase().trim() === normalized) {
+      localStorage.removeItem('tabletop_command_active_match_code_v1');
+    }
+  } catch {
+    // ignore
+  }
+}
+
 // Generate human-readable room codes (e.g. TERRAN-42, NECRON-07, ORK-99)
 export function generateRandomRoomCode(system: 'w40k_11e' | 'starcraft_tmg'): string {
   const w40kPrefixes = ['TERRAN', 'NECRON', 'AELDARI', 'ORK', 'TYRANID', 'CHAOS', 'VOYAGER', 'CADIA', 'VULKAN', 'LEVIATHAN'];
