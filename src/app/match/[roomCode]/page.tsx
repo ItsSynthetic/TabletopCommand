@@ -26,6 +26,7 @@ import { QrCodeModal } from '@/components/QrCodeModal';
 import { BattleSplashModal } from '@/components/BattleSplashModal';
 import { MatchPhotoModal } from '@/components/MatchPhotoModal';
 import { EndMatchConfirmModal, EndMatchActionType } from '@/components/EndMatchConfirmModal';
+import { MapSetupModal } from '@/components/starcraft/MapSetupModal';
 import {
   Shield,
   Radio,
@@ -37,6 +38,12 @@ import {
   Swords,
   PauseCircle,
   XOctagon,
+  Map as MapIcon,
+  Users,
+  Lock,
+  CheckCircle2,
+  Copy,
+  AlertTriangle,
 } from 'lucide-react';
 
 export default function MatchRoomPage() {
@@ -51,26 +58,105 @@ export default function MatchRoomPage() {
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [showSplashModal, setShowSplashModal] = useState(false);
   const [showEndMatchModal, setShowEndMatchModal] = useState(false);
+  const [showMapModal, setShowMapModal] = useState(false);
   const [showRefereeDrawer, setShowRefereeDrawer] = useState(false);
   const [showRosterBuilder, setShowRosterBuilder] = useState(false);
   const [selectedUnitForContext, setSelectedUnitForContext] = useState<string>('');
+  const [mySeat, setMySeat] = useState<1 | 2 | 'spectator' | 'single_device'>('single_device');
+  const [isTwoDevicePvp, setIsTwoDevicePvp] = useState(false);
+  const [canJoinSeat2, setCanJoinSeat2] = useState(false);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const latestVersionRef = React.useRef<number>(0);
 
-  // Load match from local-first storage and register as active game
+  const isPublicDemoRoom = ['ZERG-89', 'DEMO-SC', 'WAAAGH-42', 'DEMO-40K'].includes(
+    roomCode.toUpperCase()
+  );
+
+  // Load match from Cloudflare D1 live room first, falling back to local-first storage
   useEffect(() => {
     if (!roomCode) return;
-    const loaded = getMatchByRoomCode(roomCode);
-    if (loaded) {
-      setMatch(loaded);
-      setCurrentDepthMode(loaded.depthModeP1 || 'guided');
+    let active = true;
+    const loadedLocal = getMatchByRoomCode(roomCode);
+    if (loadedLocal) {
+      setMatch(loadedLocal);
+      setCurrentDepthMode(loadedLocal.depthModeP1 || 'guided');
       document.documentElement.dataset.gameTheme =
-        loaded.gameSystem === 'starcraft_tmg' ? 'starcraft' : 'w40k';
-      if (loaded.status === 'in_progress') {
-        setActiveMatchRoomCode(loaded.roomCode);
+        loadedLocal.gameSystem === 'starcraft_tmg' ? 'starcraft' : 'w40k';
+      if (loadedLocal.status === 'in_progress') {
+        setActiveMatchRoomCode(loadedLocal.roomCode);
       }
     }
-  }, [roomCode]);
 
-  // Subscribe to Realtime multi-device sync
+    if (isPublicDemoRoom) return;
+
+    fetch(`/api/matches/${encodeURIComponent(roomCode)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(async (data) => {
+        if (!active || !data) return;
+        if (data.found && data.room) {
+          latestVersionRef.current = data.version || 1;
+          setMatch(data.room);
+          saveMatch(data.room);
+          setMySeat(data.mySeat || 'single_device');
+          setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
+          setCanJoinSeat2(Boolean(data.canJoinSeat2));
+          if (data.isTwoDevicePvp && (data.mySeat === 1 || data.mySeat === 2)) {
+            setActiveViewer(data.mySeat);
+          }
+        } else if (loadedLocal) {
+          // Register local room on Cloudflare D1 so opponent can join via room code
+          const createRes = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ room: loadedLocal }),
+          });
+          if (createRes.ok) {
+            const created = await createRes.json();
+            if (active && created.room) {
+              latestVersionRef.current = created.version || 1;
+              setMatch(created.room);
+              setMySeat(created.mySeat || 'single_device');
+              setIsTwoDevicePvp(Boolean(created.isTwoDevicePvp));
+            }
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [roomCode, isPublicDemoRoom]);
+
+  // Poll Cloudflare D1 every 2.5s for live 2-device updates
+  useEffect(() => {
+    if (!roomCode || isPublicDemoRoom) return;
+    const interval = setInterval(() => {
+      fetch(`/api/matches/${encodeURIComponent(roomCode)}`, { credentials: 'include' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data?.found || !data.room) return;
+          setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
+          setMySeat(data.mySeat || 'single_device');
+          setCanJoinSeat2(Boolean(data.canJoinSeat2));
+          if (data.isTwoDevicePvp && (data.mySeat === 1 || data.mySeat === 2)) {
+            setActiveViewer(data.mySeat);
+          }
+          if ((data.version || 0) > latestVersionRef.current) {
+            latestVersionRef.current = data.version;
+            setMatch(data.room);
+            saveMatch(data.room);
+          }
+        })
+        .catch(() => {});
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [roomCode, isPublicDemoRoom]);
+
+  // Subscribe to legacy Realtime channel if configured
   useEffect(() => {
     if (!roomCode) return;
     const subscription = subscribeToMatchRoom(roomCode, (incomingPayload) => {
@@ -94,8 +180,12 @@ export default function MatchRoomPage() {
     );
   }
 
-  // Update State helper
-  const handleUpdateMatchState = (updated: MatchRoom, logMsg?: string) => {
+  // Update State helper (pushes to Cloudflare D1 with server-side anti-cheat verification)
+  const handleUpdateMatchState = (
+    updated: MatchRoom,
+    logMsg?: string,
+    editScope: 'manual' | 'combat' | 'action_approval' | 'self_concede' = 'combat'
+  ) => {
     let newLogs = [...updated.logs];
     if (logMsg) {
       newLogs.unshift({
@@ -111,6 +201,82 @@ export default function MatchRoomPage() {
     }
     setMatch(updated);
     saveMatch(updated);
+
+    if (!isPublicDemoRoom && roomCode) {
+      fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ room: updated, editScope }),
+      })
+        .then(async (res) => {
+          const data = await res.json();
+          if (!res.ok) {
+            if (data.antiCheatBlocked || data.requiresOpponentConfirm) {
+              setSyncNotice(data.error);
+              setTimeout(() => setSyncNotice(null), 5000);
+            }
+            // Re-fetch authoritative state from server on rejection
+            const freshRes = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
+              credentials: 'include',
+            });
+            if (freshRes.ok) {
+              const fresh = await freshRes.json();
+              if (fresh.found && fresh.room) {
+                latestVersionRef.current = fresh.version || latestVersionRef.current;
+                setMatch(fresh.room);
+                saveMatch(fresh.room);
+              }
+            }
+            return;
+          }
+          if (data.version) {
+            latestVersionRef.current = data.version;
+          }
+          if (data.room) {
+            setMatch(data.room);
+            saveMatch(data.room);
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const handleJoinSeat2 = async () => {
+    try {
+      const res = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'join_seat_2' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncNotice(data.error || 'Could not join Seat 2.');
+        setTimeout(() => setSyncNotice(null), 4000);
+        return;
+      }
+      if (data.room) {
+        latestVersionRef.current = data.version || latestVersionRef.current + 1;
+        setMatch(data.room);
+        saveMatch(data.room);
+        setMySeat(2);
+        setActiveViewer(2);
+        setIsTwoDevicePvp(true);
+        setCanJoinSeat2(false);
+        setSyncNotice('Joined Seat 2! Live 2-device sync & anti-cheat locks are now active.');
+        setTimeout(() => setSyncNotice(null), 4000);
+      }
+    } catch {
+      setSyncNotice('Network error while joining Seat 2.');
+    }
+  };
+
+  const handleCopyInviteLink = () => {
+    if (typeof window === 'undefined') return;
+    navigator.clipboard?.writeText(window.location.href).catch(() => {});
+    setCopiedLink(true);
+    setTimeout(() => setCopiedLink(false), 2000);
   };
 
   // 40k State Update
@@ -164,6 +330,48 @@ export default function MatchRoomPage() {
   const handleConfirmEndMatchAction = (action: EndMatchActionType) => {
     setShowEndMatchModal(false);
 
+    // In 2-device PvP mode, ending/cancelling/restarting requires the opponent to confirm!
+    // (Self-conceding is always allowed immediately by the conceding player.)
+    const isSelfConcede =
+      isTwoDevicePvp &&
+      ((mySeat === 1 && action === 'concede_p2_wins') ||
+        (mySeat === 2 && action === 'concede_p1_wins'));
+
+    if (isTwoDevicePvp && (mySeat === 1 || mySeat === 2) && !isSelfConcede) {
+      const requesterName = mySeat === 1 ? match.p1Name : match.p2Name;
+      const pendingType =
+        action === 'cancel_abandon'
+          ? 'cancel_match'
+          : action === 'restart_setup'
+          ? 'restart_setup'
+          : 'end_match';
+      const summary =
+        action === 'cancel_abandon'
+          ? 'Cancel & scrap this match'
+          : action === 'restart_setup'
+          ? 'Restart Pre-Game Setup'
+          : `Conclude match & lock final score (${match.starcraftState?.p1Vp ?? 0}–${match.starcraftState?.p2Vp ?? 0} VP)`;
+
+      handleUpdateMatchState(
+        {
+          ...match,
+          pendingAction: {
+            id: `pa_${Date.now()}`,
+            type: pendingType,
+            requestedBy: mySeat,
+            requestedByName: requesterName,
+            summary,
+            createdAt: new Date().toISOString(),
+          },
+        },
+        `${requesterName} requested opponent confirmation to: ${summary}.`,
+        'combat'
+      );
+      setSyncNotice('Request sent to opponent — match will end once they confirm.');
+      setTimeout(() => setSyncNotice(null), 5000);
+      return;
+    }
+
     if (action === 'cancel_abandon') {
       deleteMatch(match.roomCode);
       setActiveMatchRoomCode(null);
@@ -188,13 +396,78 @@ export default function MatchRoomPage() {
       sc.p1MatchPoints = mp.p1Mp;
       sc.p2MatchPoints = mp.p2Mp;
       sc.matchCompleted = true;
-      handleUpdateStarCraftState(
-        sc,
-        action === 'concede_p1_wins'
-          ? `${match.p2Name} conceded. ${match.p1Name} wins!`
-          : action === 'concede_p2_wins'
-          ? `${match.p1Name} conceded. ${match.p2Name} wins!`
-          : `Match concluded early (${match.p1Name} ${sc.p1Vp} VP vs ${match.p2Name} ${sc.p2Vp} VP).`
+
+      const updated: MatchRoom = {
+        ...match,
+        status: 'completed',
+        timerRunning: false,
+        pendingAction: null,
+        winnerPlayerIndex: sc.p1Vp > sc.p2Vp ? 1 : sc.p2Vp > sc.p1Vp ? 2 : 0,
+        starcraftState: sc,
+      };
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        updated,
+        isSelfConcede
+          ? `${mySeat === 1 ? match.p1Name : match.p2Name} conceded the match.`
+          : 'Match concluded and final score locked.',
+        isSelfConcede ? 'self_concede' : 'action_approval'
+      );
+      return;
+    }
+  };
+
+  const handleRespondPendingAction = (approve: boolean) => {
+    const pending = match.pendingAction;
+    if (!pending) return;
+
+    if (!approve) {
+      handleUpdateMatchState(
+        { ...match, pendingAction: null },
+        `${mySeat === 1 ? match.p1Name : match.p2Name} declined the request (${pending.summary}).`,
+        'action_approval'
+      );
+      return;
+    }
+
+    if (pending.type === 'cancel_match') {
+      handleUpdateMatchState(
+        { ...match, status: 'abandoned', timerRunning: false, pendingAction: null },
+        'Both players confirmed cancelling the match.',
+        'action_approval'
+      );
+      setActiveMatchRoomCode(null);
+      return;
+    }
+
+    if (pending.type === 'restart_setup' && match.starcraftState) {
+      const sc = { ...match.starcraftState, setupCompleted: false, matchCompleted: false };
+      handleUpdateMatchState(
+        { ...match, pendingAction: null, starcraftState: sc },
+        'Both players confirmed restarting Pre-Game Setup.',
+        'action_approval'
+      );
+      return;
+    }
+
+    if (match.starcraftState) {
+      const sc = { ...match.starcraftState };
+      const mp = calculateStarCraftMatchPoints(sc.p1Vp, sc.p2Vp);
+      sc.p1MatchPoints = mp.p1Mp;
+      sc.p2MatchPoints = mp.p2Mp;
+      sc.matchCompleted = true;
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        {
+          ...match,
+          status: 'completed',
+          timerRunning: false,
+          pendingAction: null,
+          winnerPlayerIndex: sc.p1Vp > sc.p2Vp ? 1 : sc.p2Vp > sc.p1Vp ? 2 : 0,
+          starcraftState: sc,
+        },
+        'Both players confirmed ending the match. Final score locked!',
+        'action_approval'
       );
     }
   };
@@ -319,6 +592,18 @@ export default function MatchRoomPage() {
             <span className="hidden md:inline">VS Screen</span>
           </button>
 
+          {/* Map & Terrain Setup Guide Button */}
+          {!is40k && (
+            <button
+              onClick={() => setShowMapModal(true)}
+              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] text-xs font-mono font-bold border border-[#d99b26]/50 transition-colors"
+              title="Open Map & Terrain Setup Guide"
+            >
+              <MapIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">Map Guide</span>
+            </button>
+          )}
+
           {/* QR Code Button */}
           <button
             onClick={() => setShowQrModal(true)}
@@ -406,6 +691,104 @@ export default function MatchRoomPage() {
               }}
               onCancel={() => setShowRosterBuilder(false)}
             />
+          )}
+        </div>
+      )}
+
+      {/* Live 2-Device PvP Sync & Anti-Cheat Status Bar */}
+      {!isPublicDemoRoom && (
+        <div className="tabletop-card rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center space-x-1.5 font-mono text-[11px] font-bold uppercase text-emerald-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>{isTwoDevicePvp ? '2-Device Live PvP' : 'Cloud Live Room'}</span>
+            </span>
+            <span className="font-mono text-[11px] text-slate-400">
+              Room: <strong className="text-white">{match.roomCode}</strong>
+            </span>
+            {isTwoDevicePvp ? (
+              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-[#1b222c] border border-[#d99b26]/40 font-mono text-[10px] text-[#d99b26]">
+                <Lock className="h-3 w-3" />
+                <span>
+                  Anti-Cheat Active · You control Seat {mySeat === 1 || mySeat === 2 ? mySeat : 'Spectator'}
+                </span>
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-slate-400">
+                Single-device mode · Share room code so P2 can join on their phone
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center space-x-2">
+            {canJoinSeat2 && (
+              <button
+                onClick={handleJoinSeat2}
+                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-[11px] font-black uppercase"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>Claim Seat 2 &amp; Join PvP</span>
+              </button>
+            )}
+            <button
+              onClick={handleCopyInviteLink}
+              className="flex items-center space-x-1.5 px-2.5 py-1 rounded-sm bg-[#1b222c] hover:bg-[#242d3a] border border-[#323d4b] font-mono text-[11px] text-slate-200"
+            >
+              <Copy className="h-3 w-3 text-[#d99b26]" />
+              <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sync / Anti-Cheat Notice */}
+      {syncNotice && (
+        <div className="p-3 rounded-sm bg-amber-950/50 border border-amber-500/50 text-xs text-amber-200 font-mono flex items-center space-x-2">
+          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+          <span>{syncNotice}</span>
+        </div>
+      )}
+
+      {/* Dual-Player Confirmation Banner for Ending / Cancelling / Restarting Match */}
+      {match.pendingAction && (
+        <div className="tabletop-card-active rounded-md p-4 border-l-4 border-l-[#d99b26] flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <span className="font-mono text-[10px] font-black uppercase tracking-widest text-[#d99b26] block">
+              DUAL-PLAYER CONFIRMATION REQUIRED
+            </span>
+            <p className="text-xs sm:text-sm font-bold text-white">
+              {match.pendingAction.requestedByName} requested: {match.pendingAction.summary}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              {mySeat === match.pendingAction.requestedBy
+                ? 'Waiting for your opponent to approve or decline on their device...'
+                : 'Confirm below to execute this action, or decline to keep playing.'}
+            </p>
+          </div>
+
+          {mySeat !== match.pendingAction.requestedBy && (mySeat === 1 || mySeat === 2) ? (
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={() => handleRespondPendingAction(true)}
+                className="flex items-center space-x-1.5 px-4 py-2 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-[#050a0e] font-mono text-xs font-black uppercase"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Approve &amp; Confirm</span>
+              </button>
+              <button
+                onClick={() => handleRespondPendingAction(false)}
+                className="px-3.5 py-2 rounded-sm bg-[#241216] hover:bg-[#361a20] text-rose-300 border border-rose-500/40 font-mono text-xs font-bold uppercase"
+              >
+                Decline
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => handleRespondPendingAction(false)}
+              className="px-3 py-1.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-300 border border-[#3a4654] font-mono text-[11px] uppercase"
+            >
+              Cancel Request
+            </button>
           )}
         </div>
       )}
@@ -500,6 +883,8 @@ export default function MatchRoomPage() {
                 p1Faction={match.p1Faction}
                 p2Faction={match.p2Faction}
                 activeViewerPlayer={activeViewer}
+                lockedSeat={isTwoDevicePvp && (mySeat === 1 || mySeat === 2) ? mySeat : null}
+                onOpenMapGuide={() => setShowMapModal(true)}
                 onUpdateState={handleUpdateStarCraftState}
                 onRequestEndMatch={() => setShowEndMatchModal(true)}
                 onSelectUnitForContext={(uName) => {
@@ -665,6 +1050,19 @@ export default function MatchRoomPage() {
           isPreGameSetup={!is40k && !match.starcraftState?.setupCompleted}
           onConfirmAction={handleConfirmEndMatchAction}
           onClose={() => setShowEndMatchModal(false)}
+        />
+      )}
+
+      {/* Optional Map & Terrain Setup Guide Modal */}
+      {!is40k && (
+        <MapSetupModal
+          isOpen={showMapModal}
+          onClose={() => setShowMapModal(false)}
+          mapConfig={match.starcraftState?.mapConfig}
+          p1Name={match.p1Name}
+          p2Name={match.p2Name}
+          p1Faction={match.p1Faction}
+          p2Faction={match.p2Faction}
         />
       )}
     </div>

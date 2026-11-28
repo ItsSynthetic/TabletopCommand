@@ -262,11 +262,24 @@ export interface MatchPhoto {
   uploadedBy?: string;
 }
 
+export interface PendingMatchAction {
+  id: string;
+  type: 'end_match' | 'cancel_match' | 'restart_setup';
+  requestedBy: PlayerIndex;
+  requestedByName: string;
+  summary: string;
+  createdAt: string;
+}
+
 export interface MatchRoom {
   id: string;
   roomCode: string;
   gameSystem: GameSystem;
   status: MatchStatus;
+  p1UserId?: string;
+  p2UserId?: string;
+  pendingAction?: PendingMatchAction | null;
+  syncVersion?: number;
   depthModeP1: DepthMode;
   depthModeP2: DepthMode;
   p1Name: string;

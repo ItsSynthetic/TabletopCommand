@@ -9,6 +9,7 @@ import {
   PlayerIndex,
 } from '@/lib/types';
 import { StarCraftArmyCatalogPicker } from './StarCraftArmyCatalogPicker';
+import { MapSetupModal } from './MapSetupModal';
 import {
   Dices,
   Flag,
@@ -94,6 +95,7 @@ export function StarCraftPreGameSetup({
   const [maxRounds, setMaxRounds] = useState<number>(state.mapConfig?.maxRounds || 5);
   const [playmatSize, setPlaymatSize] = useState<string>(state.mapConfig?.playmatSize || '60" x 36"');
   const [selectedMap, setSelectedMap] = useState<string>(state.mapConfig?.mapName || MAP_LAYOUTS[0].name);
+  const [showMapGuideModal, setShowMapGuideModal] = useState<boolean>(false);
   const [selectedMission, setSelectedMission] = useState<string>(
     state.mapConfig?.missionCard || MISSION_CARDS[0]
   );
@@ -296,20 +298,50 @@ export function StarCraftPreGameSetup({
 
           {/* Map, Mission & Deployment Draft */}
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-2">
                 <Map className="h-4 w-4 text-cyan-400" />
-                <span>2. Map Terrain, Mission Card & Deployment Card</span>
+                <span>2. Map Terrain, Mission Card &amp; Deployment Card</span>
               </label>
-              <button
-                type="button"
-                onClick={handleRandomDraft}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-amber-300 text-xs font-bold border border-amber-500/30"
-              >
-                <Shuffle className="h-3.5 w-3.5" />
-                <span>Random Draft</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMapGuideModal(true)}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] text-xs font-mono font-bold border border-[#d99b26]/50"
+                >
+                  <Map className="h-3.5 w-3.5" />
+                  <span>Optional: Map Setup Guide</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRandomDraft}
+                  className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-amber-300 text-xs font-bold border border-amber-500/30"
+                >
+                  <Shuffle className="h-3.5 w-3.5" />
+                  <span>Random Draft</span>
+                </button>
+              </div>
             </div>
+
+            <MapSetupModal
+              isOpen={showMapGuideModal}
+              onClose={() => setShowMapGuideModal(false)}
+              mapConfig={{
+                gameSize,
+                mineralCap,
+                maxRounds,
+                mapName: selectedMap,
+                playmatSize,
+                missionCard: selectedMission,
+                deploymentCard: selectedDeployment,
+                terrainRules:
+                  MAP_LAYOUTS.find((m) => m.name === selectedMap)?.rules || '',
+              }}
+              p1Name={p1Name}
+              p2Name={p2Name}
+              p1Faction={p1Faction}
+              p2Faction={p2Faction}
+            />
 
             {/* Map Selector */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

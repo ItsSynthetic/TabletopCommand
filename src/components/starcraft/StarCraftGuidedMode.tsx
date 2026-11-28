@@ -60,6 +60,8 @@ interface StarCraftGuidedModeProps {
   p2Faction: string;
   isHostDevice?: boolean;
   activeViewerPlayer?: PlayerIndex;
+  lockedSeat?: PlayerIndex | null;
+  onOpenMapGuide?: () => void;
   onUpdateState: (newState: StarCraftGameState, logMessage?: string) => void;
   onRequestEndMatch?: () => void;
   onSelectUnitForContext?: (unitName: string) => void;
@@ -73,10 +75,15 @@ export function StarCraftGuidedMode({
   p2Faction,
   isHostDevice = true,
   activeViewerPlayer = 1,
+  lockedSeat = null,
+  onOpenMapGuide,
   onUpdateState,
   onRequestEndMatch,
   onSelectUnitForContext,
 }: StarCraftGuidedModeProps) {
+  const [bonusP1Vp, setBonusP1Vp] = useState(0);
+  const [bonusP2Vp, setBonusP2Vp] = useState(0);
+  const [seatLockNotice, setSeatLockNotice] = useState<string | null>(null);
   // If setup is not completed, display the Pre-Game Setup Wizard first!
   if (!state.setupCompleted) {
     return (
@@ -465,8 +472,23 @@ export function StarCraftGuidedMode({
     }
   };
 
+  // Anti-cheat guard helper for 2-device PvP mode
+  const canManuallyEditUnit = (isP1Unit: boolean): boolean => {
+    if (!lockedSeat) return true;
+    const isOwnUnit = (lockedSeat === 1 && isP1Unit) || (lockedSeat === 2 && !isP1Unit);
+    if (!isOwnUnit) {
+      setSeatLockNotice(
+        `Anti-cheat lock: Only ${isP1Unit ? p1Name : p2Name} can manually edit their own model counts and HP.`
+      );
+      setTimeout(() => setSeatLockNotice(null), 4000);
+      return false;
+    }
+    return true;
+  };
+
   // STEP 4: Resolve Extra Casualties, Heal HP, or Restore Models
   const handleDamageUnit = (unit: StarCraftUnit, isP1Unit: boolean, damage: number) => {
+    if (!canManuallyEditUnit(isP1Unit)) return;
     const { unit: updatedUnit, modelsLost, isDestroyed } = applyDamageToStarCraftUnit(unit, damage);
     const next: StarCraftGameState = {
       ...state,
@@ -494,6 +516,7 @@ export function StarCraftGuidedMode({
   };
 
   const handleHealUnit = (unit: StarCraftUnit, isP1Unit: boolean) => {
+    if (!canManuallyEditUnit(isP1Unit)) return;
     const updatedUnit = healStarCraftUnit(unit, 1);
     const next: StarCraftGameState = {
       ...state,
@@ -513,6 +536,7 @@ export function StarCraftGuidedMode({
   };
 
   const handleRestoreModel = (unit: StarCraftUnit, isP1Unit: boolean) => {
+    if (!canManuallyEditUnit(isP1Unit)) return;
     const updatedUnit = restoreStarCraftModel(unit);
     const next: StarCraftGameState = {
       ...state,
@@ -607,21 +631,50 @@ export function StarCraftGuidedMode({
     }
   };
 
-  // Resolve Round End Scoring
+  // Resolve Round End Scoring (includes optional Mission/Secondary Bonus VPs & explicit Victory Conditions)
   const handleScoreRound = () => {
     const res = resolveStarCraftRoundEnd(state);
-    const next = {
+    const p1AliveModels = res.newState.p1Units.reduce((s, u) => s + u.modelCount, 0);
+    const p2AliveModels = res.newState.p2Units.reduce((s, u) => s + u.modelCount, 0);
+    const maxR = state.mapConfig?.maxRounds || state.maxRounds || 5;
+    const reachedFinalRound = state.activeRound >= maxR;
+    const isWipeout = p1AliveModels === 0 || p2AliveModels === 0;
+    const shouldEndMatch = res.newState.matchCompleted || reachedFinalRound || isWipeout;
+
+    const finalP1Vp = res.newState.p1Vp + bonusP1Vp;
+    const finalP2Vp = res.newState.p2Vp + bonusP2Vp;
+    const mp = calculateStarCraftMatchPoints(finalP1Vp, finalP2Vp);
+
+    const next: StarCraftGameState = {
       ...res.newState,
+      p1Vp: finalP1Vp,
+      p2Vp: finalP2Vp,
+      p1MatchPoints: mp.p1Mp,
+      p2MatchPoints: mp.p2Mp,
+      matchCompleted: shouldEndMatch,
       currentGuidedStep: 'select_unit' as GuidedWorkflowStep,
       activeUnitId: undefined,
       actionsTakenCount: 0,
     };
+
+    const bonusNote =
+      bonusP1Vp > 0 || bonusP2Vp > 0
+        ? ` (Includes Mission Bonus VP: ${p1Name} +${bonusP1Vp}, ${p2Name} +${bonusP2Vp})`
+        : '';
+
+    setBonusP1Vp(0);
+    setBonusP2Vp(0);
+
     commitState(
       next,
-      res.message,
-      res.message,
-      next.matchCompleted
-        ? 'Match complete! Final scores calculated.'
+      `${res.message}${bonusNote}`,
+      shouldEndMatch
+        ? isWipeout
+          ? `Battlefield Wipeout! Match concluded with final score ${p1Name} ${finalP1Vp} VP vs ${p2Name} ${finalP2Vp} VP.`
+          : `Final Round ${state.activeRound} scored! Match complete (${p1Name} ${finalP1Vp} VP vs ${p2Name} ${finalP2Vp} VP).`
+        : `${res.message}${bonusNote}`,
+      shouldEndMatch
+        ? 'Match complete! Final Victory Points and Tournament Match Points locked.'
         : `Clear all Activated tokens on the table and start Round ${next.activeRound}.`
     );
   };
@@ -705,6 +758,12 @@ export function StarCraftGuidedMode({
 
   return (
     <div className="space-y-4">
+      {seatLockNotice && (
+        <div className="p-3 rounded-sm bg-amber-950/60 border border-amber-500/50 text-xs text-amber-200 font-mono flex items-center space-x-2">
+          <AlertTriangle className="h-4 w-4 text-amber-400 shrink-0" />
+          <span>{seatLockNotice}</span>
+        </div>
+      )}
       {/* Top Command Console Header: Round & Priority Status */}
       <div className="sc-console rounded-md p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#183446]">
@@ -1604,15 +1663,22 @@ export function StarCraftGuidedMode({
 
         {/* STEP F: ROUND SCORING & HARVEST */}
         {currentStep === 'round_scoring' && (() => {
-          const pendingP1Vp = state.objectives
+          const pendingP1ObjVp = state.objectives
             .filter((o) => o.controlledBy === 1)
             .reduce((s, o) => s + o.vpValue, 0);
-          const pendingP2Vp = state.objectives
+          const pendingP2ObjVp = state.objectives
             .filter((o) => o.controlledBy === 2)
             .reduce((s, o) => s + o.vpValue, 0);
+          const pendingP1Vp = pendingP1ObjVp + bonusP1Vp;
+          const pendingP2Vp = pendingP2ObjVp + bonusP2Vp;
           const pendingP1Gas = 1 + state.objectives.filter((o) => o.controlledBy === 1).length;
           const pendingP2Gas = 1 + state.objectives.filter((o) => o.controlledBy === 2).length;
-          const isFinalRound = state.activeRound >= (state.mapConfig?.maxRounds || state.maxRounds || 5);
+          const maxR = state.mapConfig?.maxRounds || state.maxRounds || 5;
+          const isFinalRound = state.activeRound >= maxR;
+          const p1SurvivingModels = state.p1Units.reduce((s, u) => s + u.modelCount, 0);
+          const p2SurvivingModels = state.p2Units.reduce((s, u) => s + u.modelCount, 0);
+          const isWipeout = p1SurvivingModels === 0 || p2SurvivingModels === 0;
+          const willEndMatch = isFinalRound || isWipeout;
 
           return (
             <div className="space-y-4">
@@ -1622,15 +1688,34 @@ export function StarCraftGuidedMode({
                 </div>
                 <div>
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-400">
-                    Round {state.activeRound} Complete: Harvest &amp; Objective Scoring
+                    Round {state.activeRound} of {maxR} Complete · Guided VP Scoring &amp; Harvest
                   </span>
                   <h3 className="text-base font-bold text-white">
-                    Verify Objective Control (3&quot; Radius Supply Rule)
+                    Calculate &amp; Apply Victory Points (VPs)
                   </h3>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    Measure 3 inches around each Objective Marker on the table. Use the <strong>- / +</strong> Supply buttons below to set each player&apos;s surviving Supply within 3&quot; before locking in the round score!
+                    Follow the 3 quick steps below to score this round. VPs and Vespene Gas are added automatically when you click Confirm.
                   </p>
                 </div>
+              </div>
+
+              {/* Guided How-To Help Box */}
+              <div className="p-3.5 rounded-sm bg-[#11151b] border border-[#2f3a47] space-y-2 text-xs text-slate-300">
+                <div className="flex items-center space-x-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#d99b26]">
+                  <Info className="h-3.5 w-3.5" />
+                  <span>How End-of-Round VP Scoring Works</span>
+                </div>
+                <ol className="list-decimal list-inside space-y-1 text-[11px] text-slate-300 leading-relaxed">
+                  <li>
+                    <strong className="text-white">Measure 3&quot; around each Objective:</strong> Check which surviving models are within 3 inches of each Objective Marker on the table.
+                  </li>
+                  <li>
+                    <strong className="text-white">Enter total Supply using - / + below:</strong> Add up the Supply value of friendly units within 3&quot;. Whoever has <strong>strictly more Supply</strong> controls that objective and scores its VP (+1 Gas). Exact ties are <strong>Contested (0 VP)</strong>.
+                  </li>
+                  <li>
+                    <strong className="text-white">Add Mission Bonus VPs (if any):</strong> If your Mission Card awards bonus VP (e.g. Slay Hero or Enemy Territory), tap <strong>+1 Bonus VP</strong> below before confirming.
+                  </li>
+                </ol>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1718,19 +1803,95 @@ export function StarCraftGuidedMode({
                 ))}
               </div>
 
-              {/* Live Harvest & Scoring Preview Box */}
-              <div className="p-3 rounded-sm bg-emerald-950/30 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                <span className="text-[#38f288] font-bold uppercase">
-                  Round {state.activeRound} Harvest Preview:
-                </span>
-                <div className="flex flex-wrap items-center gap-4 text-white">
-                  <span>
-                    {p1Name}: <strong className="text-cyan-300">+{pendingP1Vp} VP</strong> &amp;{' '}
-                    <strong className="text-emerald-300">+{pendingP1Gas} Gas</strong>
+              {/* Optional Mission / Secondary Bonus VP Stepper */}
+              <div className="p-3.5 rounded-sm bg-[#11151b] border border-[#2b3440] flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#d99b26] block">
+                    Optional · Mission / Secondary Bonus VP
                   </span>
+                  <span className="text-[11px] text-slate-400">
+                    {state.mapConfig?.missionCard || 'Add bonus VP from Mission Card objectives if earned this round.'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <div className="flex items-center space-x-1.5">
+                    <span className="font-mono text-[11px] text-cyan-300">{p1Name.split(' ')[0]}:</span>
+                    <button
+                      type="button"
+                      onClick={() => setBonusP1Vp((v) => Math.max(0, v - 1))}
+                      className="h-7 w-7 rounded-sm bg-[#1b222c] hover:bg-[#26303e] text-white font-mono font-bold border border-[#323d4b]"
+                    >
+                      -
+                    </button>
+                    <span className="w-6 text-center font-mono font-black text-amber-300">
+                      +{bonusP1Vp}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBonusP1Vp((v) => Math.min(10, v + 1))}
+                      className="h-7 w-7 rounded-sm bg-[#1b222c] hover:bg-[#26303e] text-white font-mono font-bold border border-[#323d4b]"
+                    >
+                      +
+                    </button>
+                  </div>
+                  <div className="flex items-center space-x-1.5">
+                    <span className="font-mono text-[11px] text-purple-300">{p2Name.split(' ')[0]}:</span>
+                    <button
+                      type="button"
+                      onClick={() => setBonusP2Vp((v) => Math.max(0, v - 1))}
+                      className="h-7 w-7 rounded-sm bg-[#1b222c] hover:bg-[#26303e] text-white font-mono font-bold border border-[#323d4b]"
+                    >
+                      -
+                    </button>
+                    <span className="w-6 text-center font-mono font-black text-amber-300">
+                      +{bonusP2Vp}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setBonusP2Vp((v) => Math.min(10, v + 1))}
+                      className="h-7 w-7 rounded-sm bg-[#1b222c] hover:bg-[#26303e] text-white font-mono font-bold border border-[#323d4b]"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Harvest & Scoring Preview Box */}
+              <div className="p-3.5 rounded-sm bg-emerald-950/30 border border-emerald-500/40 space-y-2 text-xs font-mono">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[#38f288] font-bold uppercase">
+                    Round {state.activeRound} Total VP &amp; Gas Preview:
+                  </span>
+                  <div className="flex flex-wrap items-center gap-4 text-white">
+                    <span>
+                      {p1Name}: <strong className="text-cyan-300">+{pendingP1Vp} VP</strong>{' '}
+                      <span className="text-slate-400">({state.p1Vp} → {state.p1Vp + pendingP1Vp})</span> ·{' '}
+                      <strong className="text-emerald-300">+{pendingP1Gas} Gas</strong>
+                    </span>
+                    <span>
+                      {p2Name}: <strong className="text-purple-300">+{pendingP2Vp} VP</strong>{' '}
+                      <span className="text-slate-400">({state.p2Vp} → {state.p2Vp + pendingP2Vp})</span> ·{' '}
+                      <strong className="text-emerald-300">+{pendingP2Gas} Gas</strong>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Victory Condition Status */}
+                <div
+                  className={`pt-2 border-t text-[11px] flex items-center space-x-2 ${
+                    willEndMatch
+                      ? 'border-amber-500/40 text-amber-300'
+                      : 'border-emerald-500/20 text-slate-300'
+                  }`}
+                >
+                  <Trophy className={`h-3.5 w-3.5 shrink-0 ${willEndMatch ? 'text-[#d99b26]' : 'text-emerald-400'}`} />
                   <span>
-                    {p2Name}: <strong className="text-purple-300">+{pendingP2Vp} VP</strong> &amp;{' '}
-                    <strong className="text-emerald-300">+{pendingP2Gas} Gas</strong>
+                    {isWipeout
+                      ? 'Victory Condition Met (Battlefield Wipeout): Confirming this round will conclude the match and declare the Winner!'
+                      : isFinalRound
+                      ? `Final Round (${state.activeRound} of ${maxR}) Reached: Confirming will lock final VPs, calculate Match Points, and complete the match!`
+                      : `Match End Condition: Game ends after Round ${maxR} (or immediately if one army is completely wiped out). Highest total VP wins.`}
                   </span>
                 </div>
               </div>
@@ -1741,9 +1902,9 @@ export function StarCraftGuidedMode({
                   className="flex items-center space-x-2 px-8 py-3 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase tracking-wider shadow-lg transition-all"
                 >
                   <span>
-                    {isFinalRound
-                      ? `Score Final Round ${state.activeRound} & Complete Match`
-                      : `Confirm Score, Harvest Gas & Start Round ${state.activeRound + 1}`}
+                    {willEndMatch
+                      ? `Lock Final Score & Conclude Match`
+                      : `Confirm +Apply VPs & Start Round ${state.activeRound + 1}`}
                   </span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
