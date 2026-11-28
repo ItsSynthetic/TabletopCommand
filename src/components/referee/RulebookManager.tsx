@@ -3,10 +3,11 @@
 import React, { useState } from 'react';
 import { RuleChunk, GameSystem } from '@/lib/types';
 import { RULE_CHUNKS } from '@/lib/ragData';
+import { ENABLE_W40K_MODE } from '@/lib/constants';
 import { BookOpen, Search, Plus, Upload, CheckCircle2, FileText } from 'lucide-react';
 
 export function RulebookManager() {
-  const [activeSystem, setActiveSystem] = useState<GameSystem>('w40k_11e');
+  const [activeSystem, setActiveSystem] = useState<GameSystem>('starcraft_tmg');
   const [searchQuery, setSearchQuery] = useState('');
   const [chunks, setChunks] = useState<RuleChunk[]>(RULE_CHUNKS);
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -52,13 +53,14 @@ export function RulebookManager() {
     <div className="space-y-4">
       {/* Search & System Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-tactical-800 bg-tactical-950 p-4 shadow-xl">
-        {/* System Switcher */}
-        <div className="flex space-x-1.5 p-1 rounded-xl bg-tactical-900 border border-tactical-800">
+        {/* System Switcher (40k hidden during SC:TMG Beta) */}
+        {ENABLE_W40K_MODE && (
+        <div className="flex space-x-1.5 p-1 rounded-sm bg-[#101418] border border-[#2b3440]">
           <button
             onClick={() => setActiveSystem('w40k_11e')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-sm text-xs font-bold transition-all ${
               activeSystem === 'w40k_11e'
-                ? 'bg-amber-500 text-tactical-950 shadow-md shadow-amber-500/20'
+                ? 'bg-[#d99b26] text-[#101418]'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
@@ -66,15 +68,16 @@ export function RulebookManager() {
           </button>
           <button
             onClick={() => setActiveSystem('starcraft_tmg')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            className={`px-3 py-1.5 rounded-sm text-xs font-bold transition-all ${
               activeSystem === 'starcraft_tmg'
-                ? 'bg-cyan-500 text-tactical-950 shadow-md shadow-cyan-500/20'
+                ? 'bg-[#3b9ec4] text-[#101418]'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             StarCraft: TMG
           </button>
         </div>
+        )}
 
         {/* Search Input */}
         <div className="relative flex-1 min-w-[220px]">
@@ -88,13 +91,13 @@ export function RulebookManager() {
           />
         </div>
 
-        {/* Upload Custom Errata */}
+        {/* Add Rulebook Entry */}
         <button
           onClick={() => setShowUploadModal(true)}
-          className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl bg-tactical-800 hover:bg-tactical-700 text-slate-200 text-xs font-semibold border border-tactical-700 transition-all"
+          className="flex items-center space-x-1.5 px-3.5 py-2 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 text-xs font-semibold border border-[#3a4654] transition-all"
         >
-          <Upload className="h-4 w-4 text-amber-400" />
-          <span>Upload Errata / Rulebook</span>
+          <Upload className="h-4 w-4 text-[#d99b26]" />
+          <span>Add Rule Entry</span>
         </button>
       </div>
 
@@ -144,11 +147,11 @@ export function RulebookManager() {
         ))}
       </div>
 
-      {/* Upload Errata Modal */}
+      {/* Add Rule Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-tactical-950/80 backdrop-blur-sm p-4">
-          <div className="relative w-full max-w-lg rounded-2xl border border-tactical-700 bg-tactical-900 p-6 shadow-2xl">
-            <h3 className="text-base font-bold text-white mb-1">Add Rulebook / Errata Document</h3>
+          <div className="relative w-full max-w-lg rounded-md border border-[#3a4654] bg-[#181d23] p-6 shadow-2xl">
+            <h3 className="text-base font-bold text-white mb-1">Add Rulebook Entry</h3>
             <p className="text-xs text-slate-400 mb-4">
               Add custom tournament pack guidelines or faction FAQs for Gemini Referee to reference.
             </p>
@@ -194,7 +197,7 @@ export function RulebookManager() {
                 <textarea
                   required
                   rows={5}
-                  placeholder="Enter the official rule text, errata ruling, or FAQ answer..."
+                  placeholder="Enter the official rule text or FAQ answer..."
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
                   className="w-full rounded-xl border border-tactical-700 bg-tactical-950 p-3 text-xs text-white focus:border-amber-500 focus:outline-none font-mono"

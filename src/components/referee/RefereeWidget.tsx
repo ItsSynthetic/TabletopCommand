@@ -286,7 +286,7 @@ export function RefereeWidget({
         {loading && (
           <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-950/20 text-xs text-amber-300 flex items-center space-x-2">
             <RefreshCw className="h-4 w-4 animate-spin text-amber-400" />
-            <span>Consulting rulebooks & errata...</span>
+            <span>Consulting rulebooks...</span>
           </div>
         )}
 

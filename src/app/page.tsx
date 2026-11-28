@@ -184,17 +184,17 @@ export default function HomePage() {
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-8">
       {/* Return to Active Game Banner */}
       {activeMatch && (
-        <div className="rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-950/60 via-tactical-900 to-tactical-950 p-4 sm:p-5 shadow-xl flex flex-wrap items-center justify-between gap-4">
+        <div className="tabletop-card rounded-md border-l-4 border-l-emerald-500 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center space-x-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 shrink-0">
-              <PlayCircle className="h-6 w-6 animate-pulse" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-950/70 border border-emerald-600/50 text-emerald-400 shrink-0">
+              <PlayCircle className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center space-x-2">
                 <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400">
-                  Active Game In Progress
+                  Game In Progress
                 </span>
-                <span className="font-mono text-xs font-black text-amber-400 bg-tactical-950 px-2 py-0.5 rounded border border-tactical-800">
+                <span className="font-mono text-xs font-black text-amber-300 bg-[#101418] px-2 py-0.5 rounded-sm border border-[#2c3743]">
                   {activeMatch.roomCode}
                 </span>
               </div>
@@ -202,70 +202,47 @@ export default function HomePage() {
                 {activeMatch.p1Name} ({activeMatch.p1Faction}) vs {activeMatch.p2Name} ({activeMatch.p2Faction})
               </h2>
               <p className="text-xs text-slate-400">
-                {activeMatch.gameSystem === 'w40k_11e' ? 'Warhammer 40k (11th Ed)' : 'StarCraft: TMG'} • Round {activeMatch.roundNumber} of {activeMatch.maxRounds}
+                StarCraft: TMG • Round {activeMatch.roundNumber} of {activeMatch.maxRounds}
               </p>
             </div>
           </div>
 
           <Link
             href={`/match/${activeMatch.roomCode}`}
-            className="flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-tactical-950 font-black text-xs shadow-lg shadow-emerald-500/20 transition-all"
+            className="flex items-center space-x-2 px-5 py-2.5 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-[#101418] font-mono font-black text-xs uppercase tracking-wider border-b-2 border-emerald-700 transition-colors"
           >
-            <span>RETURN TO GAME</span>
+            <span>Return to Game</span>
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
       )}
 
-      {/* Game-Adaptive Operations Briefing Header */}
-      <div
-        className={`relative overflow-hidden rounded-md p-6 sm:p-8 transition-all duration-300 ${
-          selectedSystem === 'starcraft_tmg'
-            ? 'sc-console border-t-2 border-t-cyan-400'
-            : 'w40k-slate border-t-2 border-t-amber-500'
-        }`}
-      >
-        <div className="relative z-10 max-w-3xl">
-          <div
-            className={`inline-flex items-center space-x-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest mb-3 border ${
-              selectedSystem === 'starcraft_tmg'
-                ? 'border-cyan-500/40 bg-[#0b2330] text-[#38f288]'
-                : 'border-amber-600/50 bg-[#24180c] text-amber-300'
-            }`}
-          >
-            {selectedSystem === 'starcraft_tmg' ? (
-              <>
-                <Radio className="h-3.5 w-3.5 text-cyan-400" />
-                <span>KOPRULU SECTOR COMMAND TERMINAL // STARCRAFT: TMG</span>
-              </>
-            ) : (
-              <>
-                <Shield className="h-3.5 w-3.5 text-amber-400" />
-                <span>IMPERIAL STRATEGIUM COGITATOR // WARHAMMER 40,000 (11TH)</span>
-              </>
-            )}
+      {/* Grounded Tabletop Header Banner */}
+      <div className="tabletop-card-active rounded-md p-5 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center space-x-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest mb-2.5 border border-[#3a4654] bg-[#12171d] text-[#d99b26]">
+              <Radio className="h-3.5 w-3.5 text-[#d99b26]" />
+              <span>STARCRAFT: TABLETOP MINIATURES GAME</span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#eceae4] leading-tight">
+              Your Tabletop Match Companion
+            </h1>
+
+            <p className="mt-2 text-xs sm:text-sm text-[#9aa3ae] leading-relaxed">
+              Run games turn by turn at the table—track alternating activations, D6 combat rolls, dynamic Supply, objectives, and saved army lists on your phone or laptop.
+            </p>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-[var(--text-primary)] leading-tight uppercase font-mono">
-            {selectedSystem === 'starcraft_tmg'
-              ? 'Deploy Forces. Control the Sector.'
-              : 'In the Grim Darkness of the 41st Millennium.'}
-          </h1>
-
-          <p className="mt-2.5 text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed max-w-2xl">
-            {selectedSystem === 'starcraft_tmg'
-              ? 'Step-by-step guided tabletop play for StarCraft: TMG — alternating activations, 3-pool D6 combat walkthroughs, dynamic Supply tracking, Lost Temple map setup, and saved custom armies.'
-              : 'Structured IGOUGO turn engine for Warhammer 40,000 (11th Edition) — Command CP, Battle-shock tests, Fights First sequencing, secondary decks, and grounded rules adjudication.'}
-          </p>
-
-          {/* Quick Demo Launch Pills */}
-          <div className="mt-5 flex flex-wrap items-center gap-3">
+          {/* Quick Demo Launch */}
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={() => handleLaunchDemo('starcraft_tmg')}
-              className="flex items-center space-x-2 rounded-sm bg-[#0c2633] hover:bg-[#12384b] text-cyan-300 border border-cyan-500/50 px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider transition-all"
+              className="flex items-center space-x-2 rounded-sm bg-[#202730] hover:bg-[#28323e] text-[#eceae4] border border-[#3a4654] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-colors"
             >
-              <Radio className="h-3.5 w-3.5 text-[#38f288]" />
-              <span>Demo: StarCraft (ZERG-89)</span>
+              <PlayCircle className="h-4 w-4 text-[#d99b26]" />
+              <span>Try Demo Match (ZERG-89)</span>
             </button>
 
             {ENABLE_W40K_MODE && (
@@ -362,39 +339,49 @@ export default function HomePage() {
 
             {/* 2. Three UX Depth Modes */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                Interface Depth Mode
+              <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
+                Play Mode
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {[
                   {
                     id: 'guided',
                     title: 'Guided Mode',
-                    desc: 'Step-by-step turn checklists, triggered abilities, unit wound/supply tracking.',
+                    badge: 'Recommended for new players',
+                    desc: 'Step-by-step turn walkthroughs, dice roll targets, abilities, and automatic Supply tracking.',
                   },
                   {
                     id: 'scorekeeper',
                     title: 'Scorekeeper',
-                    desc: 'Fast table play: rapid VP matrix, CP/Gas tallies, timers, compact layout.',
+                    badge: null,
+                    desc: 'Fast table play: rapid VP & objective matrix, Gas tallies, and compact squad casualties.',
                   },
                   {
                     id: 'quick_log',
                     title: 'Quick Log',
-                    desc: 'Fast post-game entry form into match history and club leaderboards.',
+                    badge: null,
+                    desc: 'Fast post-game result form directly into match history and club leaderboards.',
                   },
                 ].map((mode) => (
                   <button
                     key={mode.id}
                     type="button"
                     onClick={() => setDepthMode(mode.id as DepthMode)}
-                    className={`p-3 rounded-xl border text-left transition-all ${
+                    className={`p-3.5 rounded-sm border text-left transition-all flex flex-col justify-between ${
                       depthMode === mode.id
-                        ? 'border-amber-500 bg-tactical-900 text-white shadow-sm'
-                        : 'border-tactical-800 bg-tactical-950 text-slate-400 hover:bg-tactical-900'
+                        ? 'border-[#d99b26] bg-[#202730] text-white shadow-sm ring-1 ring-[#d99b26]/40'
+                        : 'border-[#2b3440] bg-[#14181e] text-slate-400 hover:bg-[#1c222a] hover:border-[#3c4857]'
                     }`}
                   >
-                    <span className="font-bold text-xs block text-slate-200">{mode.title}</span>
-                    <p className="text-[10px] text-slate-400 mt-1 leading-snug">{mode.desc}</p>
+                    <div>
+                      <span className="font-bold text-xs block text-white">{mode.title}</span>
+                      {mode.badge && (
+                        <span className="inline-block mt-1 px-1.5 py-0.5 rounded-sm bg-emerald-950/80 text-emerald-300 border border-emerald-600/50 text-[9px] font-mono font-bold uppercase tracking-wide">
+                          {mode.badge}
+                        </span>
+                      )}
+                      <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">{mode.desc}</p>
+                    </div>
                   </button>
                 ))}
               </div>
@@ -533,10 +520,10 @@ export default function HomePage() {
             </div>
 
             {depthMode === 'guided' && (
-              <div className="rounded-2xl bg-cyan-950/20 border border-cyan-500/30 p-3 text-xs text-cyan-300 flex items-center space-x-2">
-                <Sparkles className="h-4 w-4 shrink-0 text-cyan-400" />
+              <div className="rounded-sm bg-[#141b22] border border-[#2c3743] border-l-2 border-l-[#d99b26] p-3 text-xs text-slate-200 flex items-center space-x-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d99b26]" />
                 <span>
-                  <strong>Guided Mode:</strong> You will step through army definition, mission objectives, priority roll-off, and phased squad instructions.
+                  <strong>Guided Mode (Recommended for new players):</strong> Walks you through map &amp; army setup, mission objectives, priority roll-off, and step-by-step squad turns.
                 </span>
               </div>
             )}
@@ -545,9 +532,9 @@ export default function HomePage() {
             <div className="pt-2">
               <button
                 type="submit"
-                className="w-full flex items-center justify-center space-x-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 py-3 text-xs font-bold text-tactical-950 shadow-lg shadow-amber-500/20 transition-all"
+                className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
               >
-                <span>CREATE & LAUNCH ROOM</span>
+                <span>Start Tabletop Match</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -555,11 +542,11 @@ export default function HomePage() {
         </div>
 
         {/* Join Match by Room Code & Quick Log Shortcut */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {/* Join Panel */}
-          <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 shadow-xl">
+          <div className="tabletop-card rounded-md p-5">
             <div className="flex items-center space-x-3 mb-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-400">
+              <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-[#202730] border border-[#3a4654] text-[#3b9ec4]">
                 <QrCode className="h-5 w-5" />
               </div>
               <div>
@@ -572,16 +559,16 @@ export default function HomePage() {
               <div>
                 <input
                   type="text"
-                  placeholder="e.g. WAAAGH-42 or ZERG-89"
+                  placeholder="e.g. ZERG-89 or RAYNOR-42"
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
-                  className="w-full rounded-xl border border-tactical-700 bg-tactical-900 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-cyan-500 focus:outline-none"
+                  className="w-full rounded-sm border border-[#2c3743] bg-[#101418] px-3.5 py-2.5 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-[#d99b26] focus:outline-none"
                 />
               </div>
               <button
                 type="submit"
                 disabled={!roomCodeInput.trim()}
-                className="w-full py-2.5 rounded-xl bg-tactical-800 hover:bg-tactical-700 disabled:opacity-40 text-cyan-300 text-xs font-bold border border-cyan-500/30 transition-all"
+                className="w-full py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] disabled:opacity-40 text-[#eceae4] text-xs font-mono font-bold uppercase border border-[#3a4654] transition-colors"
               >
                 Connect to Room
               </button>
@@ -589,16 +576,16 @@ export default function HomePage() {
           </div>
 
           {/* Quick Post-Game Logger Card */}
-          <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 shadow-xl">
+          <div className="tabletop-card rounded-md p-5">
             <h3 className="text-sm font-bold text-white mb-1">Fast Post-Game Log</h3>
             <p className="text-xs text-slate-400 mb-4">
-              Finished a game on the tabletop? Record final scores and VP differentials in under 30 seconds.
+              Finished a game on the table? Record final VP and Match Points in under 30 seconds.
             </p>
             <Link
               href="/quick-log"
-              className="flex items-center justify-center space-x-2 w-full py-2.5 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-slate-200 text-xs font-semibold border border-tactical-700 transition-all"
+              className="flex items-center justify-center space-x-2 w-full py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 text-xs font-mono font-bold uppercase border border-[#3a4654] transition-colors"
             >
-              <span>Open Quick Log Form</span>
+              <span>Open Quick Log</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -606,25 +593,25 @@ export default function HomePage() {
       </div>
 
       {/* Recent Matches & Active Sessions */}
-      <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 shadow-xl">
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-tactical-800">
+      <div className="tabletop-card rounded-md p-5">
+        <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#2b3440]">
           <div className="flex items-center space-x-2">
-            <Clock className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-200">
-              Recent Tabletop Sessions
+            <Clock className="h-4 w-4 text-[#d99b26]" />
+            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-200">
+              Recent Matches
             </h2>
           </div>
           <span className="text-xs text-slate-400 font-mono">
-            {recentMatches.length} Saved in Local-First Engine
+            {recentMatches.length} Saved
           </span>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {recentMatches.map((m) => (
             <Link
               key={m.roomCode}
               href={`/match/${m.roomCode}`}
-              className="p-4 rounded-2xl border border-tactical-800 bg-tactical-900 hover:border-amber-500/50 transition-all group shadow-md"
+              className="p-4 rounded-sm border border-[#2b3440] bg-[#14181e] hover:border-[#d99b26] transition-colors group"
             >
               <div className="flex items-center justify-between mb-2">
                 <span className="font-mono text-xs font-bold text-amber-400 bg-tactical-950 px-2 py-0.5 rounded border border-tactical-800">

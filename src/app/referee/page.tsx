@@ -18,19 +18,18 @@ export default function RefereePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
       {/* Header Banner */}
-      <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-6 sm:p-8 shadow-2xl">
+      <div className="tabletop-card-active rounded-md p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="flex items-center space-x-2 text-xs font-mono font-semibold text-amber-400 uppercase tracking-widest mb-2">
-              <Sparkles className="h-4 w-4" />
-              <span>Grounded Rules Referee & Errata Engine</span>
+            <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#d99b26] uppercase tracking-widest mb-2">
+              <BookOpen className="h-4 w-4" />
+              <span>Official Rules Reference</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black text-white">
-              Rules Referee & Errata Knowledge Base
+              Rules
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Ask complex rules questions or browse indexed Core Rules, Codex Errata, and Tournament Companions
-              with citations powered by Gemini 2.5 Flash.
+              Search the StarCraft: TMG Core Rules and Mission guides, or ask the Command Pro Rules Referee for instant in-match rulings with citations.
             </p>
           </div>
 

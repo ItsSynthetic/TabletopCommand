@@ -1,12 +1,13 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GameSystem, MatchRoom, MatchPhoto } from '@/lib/types';
-import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser } from '@/lib/storage';
+import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser, isProUser } from '@/lib/storage';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
-import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2 } from 'lucide-react';
+import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2, Crown, Lock } from 'lucide-react';
 
 export default function QuickLogPage() {
   const router = useRouter();
@@ -295,12 +296,12 @@ export default function QuickLogPage() {
             </select>
           </div>
 
-          {/* Optional Tabletop Verification Photo */}
-          <div className="p-4 rounded-xl border border-tactical-800 bg-tactical-900 space-y-3">
+          {/* Optional Tabletop Verification Photo (Command Pro Feature) */}
+          <div className="p-4 rounded-sm border border-[#2b3440] bg-[#181d23] space-y-3">
             <div className="flex items-center justify-between">
               <label className="flex items-center space-x-2 text-xs font-bold text-slate-200">
-                <Camera className="h-4 w-4 text-cyan-400" />
-                <span>Attach Tabletop Photo (Optional — for Tournament / History Log)</span>
+                <Camera className="h-4 w-4 text-[#d99b26]" />
+                <span>Attach Tabletop Photo (Command Pro)</span>
               </label>
               {photoDataUrl && (
                 <button
@@ -314,39 +315,58 @@ export default function QuickLogPage() {
               )}
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="environment"
-              onChange={handlePhotoUpload}
-              className="hidden"
-            />
-
-            {!photoDataUrl ? (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full py-3 rounded-lg border border-dashed border-cyan-500/40 bg-tactical-950 hover:bg-cyan-950/20 text-xs font-mono font-bold text-cyan-300 flex items-center justify-center space-x-2 transition-colors"
-              >
-                <Camera className="h-4 w-4" />
-                <span>Take / Upload Final Board Snapshot</span>
-              </button>
-            ) : (
-              <div className="space-y-2">
-                <img
-                  src={photoDataUrl}
-                  alt="Final tabletop preview"
-                  className="w-full max-h-56 object-cover rounded-lg border border-tactical-700"
-                />
-                <input
-                  type="text"
-                  value={photoCaption}
-                  onChange={(e) => setPhotoCaption(e.target.value)}
-                  placeholder="Photo caption (e.g., Round 5 final objective positions)"
-                  className="w-full rounded-lg border border-tactical-700 bg-tactical-950 px-3 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
-                />
+            {!isProUser() ? (
+              <div className="p-3 rounded-sm bg-[#1b1812] border border-[#d99b26]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-300 flex items-center space-x-2">
+                  <Lock className="h-3.5 w-3.5 text-[#d99b26] shrink-0" />
+                  <span>Board photo snapshots for match &amp; tournament logs require <strong>Command Pro</strong>.</span>
+                </span>
+                <Link
+                  href="/auth"
+                  className="inline-flex items-center space-x-1 px-3 py-1.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-[11px] font-black uppercase"
+                >
+                  <Crown className="h-3 w-3" />
+                  <span>Upgrade</span>
+                </Link>
               </div>
+            ) : (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={handlePhotoUpload}
+                  className="hidden"
+                />
+
+                {!photoDataUrl ? (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full py-3 rounded-sm border border-dashed border-[#3a4654] bg-[#101418] hover:bg-[#1a2128] text-xs font-mono font-bold text-[#6ec2e6] flex items-center justify-center space-x-2 transition-colors"
+                  >
+                    <Camera className="h-4 w-4" />
+                    <span>Take / Upload Final Board Snapshot</span>
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoDataUrl}
+                      alt="Final tabletop preview"
+                      className="w-full max-h-56 object-cover rounded-sm border border-[#2b3440]"
+                    />
+                    <input
+                      type="text"
+                      value={photoCaption}
+                      onChange={(e) => setPhotoCaption(e.target.value)}
+                      placeholder="Photo caption (e.g., Round 5 final objective positions)"
+                      className="w-full rounded-sm border border-[#2b3440] bg-[#101418] px-3 py-2 text-xs text-white focus:border-[#d99b26] focus:outline-none"
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
 

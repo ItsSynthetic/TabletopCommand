@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useRef } from 'react';
+import Link from 'next/link';
 import { MatchPhoto } from '@/lib/types';
-import { Camera, Upload, X, Trash2, PauseCircle, PlayCircle, Image as ImageIcon } from 'lucide-react';
+import { isProUser, getCurrentUser, updateCurrentUser, signInOrRegisterUser } from '@/lib/storage';
+import { Camera, Upload, X, Trash2, PauseCircle, PlayCircle, Image as ImageIcon, Crown, Lock } from 'lucide-react';
 
 interface MatchPhotoModalProps {
   roomCode: string;
@@ -28,7 +30,17 @@ export function MatchPhotoModal({
   const [caption, setCaption] = useState(`Board state — Round ${roundNumber}`);
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
+  const [hasPro, setHasPro] = useState<boolean>(() => isProUser());
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleUnlockProDemo = () => {
+    const existing = getCurrentUser();
+    if (!existing) {
+      signInOrRegisterUser('commander', 'Commander', undefined, 'direct', 'Melbourne, Victoria');
+    }
+    updateCurrentUser({ tier: 'pro' });
+    setHasPro(true);
+  };
 
   // Compress uploaded photo so it stores cleanly in localStorage
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -145,7 +157,43 @@ export function MatchPhotoModal({
           </button>
         </div>
 
-        {/* Take / Upload Photo Form */}
+        {/* Take / Upload Photo Form (Command Pro Feature) */}
+        {!hasPro ? (
+          <div className="p-4 rounded-sm bg-[#1b1812] border border-[#d99b26]/50 space-y-3">
+            <div className="flex items-start space-x-3">
+              <div className="h-9 w-9 rounded-sm bg-[#2b2214] border border-[#d99b26]/50 flex items-center justify-center text-[#d99b26] shrink-0">
+                <Lock className="h-4 w-4" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex items-center space-x-2">
+                  <span className="font-mono text-xs font-black uppercase text-[#f0be59]">
+                    Command Pro Feature — Board Photo Snapshots
+                  </span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Pausing and resuming your game is always free. Upgrade to <strong>Command Pro</strong> to take and attach tabletop photo snapshots for remembering model positions or verifying tournament games.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Link
+                href="/auth"
+                onClick={onClose}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-xs font-black uppercase"
+              >
+                <Crown className="h-3.5 w-3.5" />
+                <span>Upgrade to Command Pro</span>
+              </Link>
+              <button
+                type="button"
+                onClick={handleUnlockProDemo}
+                className="px-3 py-2 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono text-[11px] font-bold"
+              >
+                Demo: Unlock Pro Now
+              </button>
+            </div>
+          </div>
+        ) : (
         <div className="space-y-3 p-4 rounded-sm bg-[#07111a] border border-[#183446]">
           <input
             ref={fileInputRef}
@@ -201,6 +249,7 @@ export function MatchPhotoModal({
             </div>
           )}
         </div>
+        )}
 
         {/* Saved Board Photos Gallery */}
         <div className="space-y-2">

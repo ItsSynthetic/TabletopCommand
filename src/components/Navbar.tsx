@@ -13,7 +13,6 @@ import {
   Layers,
   Menu,
   X,
-  FileText,
   User,
   PlayCircle,
   MessageSquare,
@@ -40,13 +39,12 @@ export function Navbar() {
   }, [showByokModal, pathname]);
 
   const navLinks = [
-    { href: '/', label: 'Command Hub', icon: Swords },
+    { href: '/', label: 'Play', icon: Swords },
     { href: '/armies', label: 'My Armies', icon: Layers },
     { href: '/tournaments', label: 'Tournaments', icon: Trophy },
     { href: '/community', label: 'Community', icon: MessageSquare },
-    { href: '/clubs', label: 'Clubs & Elo', icon: Users },
-    { href: '/referee', label: 'Rules & Errata', icon: BookOpen },
-    { href: '/quick-log', label: 'Quick Log', icon: FileText },
+    { href: '/clubs', label: 'Clubs', icon: Users },
+    { href: '/referee', label: 'Rules', icon: BookOpen },
   ];
 
   const isCurrentlyInActiveMatch =
@@ -54,74 +52,80 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur-md transition-colors duration-300">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6">
-          {/* Logo & Brand */}
-          <Link href="/" className="flex items-center space-x-3 group">
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-sm border border-[var(--border-accent)] bg-[var(--bg-elevated)] shadow-md transition-colors">
-              <Shield className="h-5 w-5 text-[var(--accent-main)] group-hover:scale-105 transition-transform" />
+      <header className="sticky top-0 z-40 w-full border-b border-[#2b3440] bg-[#15191f]/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 h-16">
+          {/* Left: Brand Mark */}
+          <Link href="/" className="flex items-center space-x-3 group shrink-0">
+            <div className="flex h-9 w-9 items-center justify-center rounded-sm border border-[#d99b26]/70 bg-[#1f252d] shadow-sm">
+              <Shield className="h-5 w-5 text-[#d99b26]" />
             </div>
-            <div>
+            <div className="leading-tight">
               <div className="flex items-center space-x-2">
-                <span className="font-black tracking-widest text-[var(--text-primary)] font-mono text-base uppercase">
-                  TABLETOP<span className="text-[var(--accent-main)]">COMMAND</span>
+                <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
+                  TABLETOP<span className="text-[#d99b26]">COMMAND</span>
                 </span>
                 {ENABLE_W40K_MODE && (
-                  <span className="hidden sm:inline rounded-sm bg-amber-950/70 px-1.5 py-0.5 text-[10px] font-mono font-bold text-amber-300 border border-amber-700/60">
+                  <span className="hidden xl:inline rounded-sm bg-[#2a2117] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#d99b26] border border-[#524028]">
                     40K
                   </span>
                 )}
-                <span className="hidden sm:inline rounded-sm bg-cyan-950/70 px-1.5 py-0.5 text-[10px] font-mono font-bold text-cyan-300 border border-cyan-700/60">
+                <span className="hidden sm:inline rounded-sm bg-[#1b2733] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#6ec2e6] border border-[#2d4559]">
                   SC:TMG
                 </span>
               </div>
-              <p className="text-[10px] font-mono uppercase tracking-wider text-[var(--text-muted)] hidden sm:block">
-                Tactical Wargaming Operations Terminal
-              </p>
+              <span className="text-[10px] text-[#8d99a6] hidden sm:block">
+                Tabletop Match Companion
+              </span>
             </div>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center space-x-1">
+          {/* Center: Clear, Spacious Primary Navigation */}
+          <nav className="hidden lg:flex items-center h-full space-x-1">
             {navLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = pathname === link.href;
+              const isActive =
+                link.href === '/'
+                  ? pathname === '/'
+                  : pathname === link.href || pathname?.startsWith(`${link.href}/`);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`flex items-center space-x-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all ${
+                  className={`relative flex items-center space-x-2 px-3.5 h-full text-xs font-bold tracking-wide transition-colors ${
                     isActive
-                      ? 'bg-tactical-800 text-amber-400 border border-amber-500/30 shadow-sm'
-                      : 'text-slate-300 hover:bg-tactical-900 hover:text-slate-100'
+                      ? 'text-[#eceae4] bg-[#1e252e]'
+                      : 'text-[#9aa3ae] hover:text-white hover:bg-[#1a2028]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className={`h-4 w-4 ${isActive ? 'text-[#d99b26]' : 'text-[#7b8794]'}`} />
                   <span>{link.label}</span>
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#d99b26]" />
+                  )}
                 </Link>
               );
             })}
           </nav>
 
-          {/* Right Actions: Resume Active Game, Account, BYOK */}
-          <div className="hidden sm:flex items-center space-x-2">
+          {/* Right: Resume Match + Account + Compact Key Icon */}
+          <div className="hidden sm:flex items-center space-x-2.5 shrink-0">
             {activeMatch && !isCurrentlyInActiveMatch && (
               <Link
                 href={`/match/${activeMatch.roomCode}`}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold shadow-sm transition-all"
+                className="flex items-center space-x-1.5 px-3 py-2 rounded-sm bg-emerald-600 hover:bg-emerald-500 text-[#101418] text-xs font-mono font-black uppercase tracking-wide border-b-2 border-emerald-800 transition-colors"
                 title={`Return to active game ${activeMatch.roomCode}`}
               >
-                <PlayCircle className="h-3.5 w-3.5 animate-pulse" />
-                <span>Resume: {activeMatch.roomCode}</span>
+                <PlayCircle className="h-3.5 w-3.5" />
+                <span>Resume</span>
               </Link>
             )}
 
             <Link
               href="/auth"
-              className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border transition-all ${
+              className={`flex items-center space-x-2 px-3 py-1.5 rounded-sm text-xs font-bold border transition-colors ${
                 currentUser
-                  ? 'border-cyan-500/40 bg-cyan-950/40 text-cyan-300 hover:bg-cyan-900/40'
-                  : 'border-tactical-700 bg-tactical-900 text-slate-300 hover:text-white hover:border-cyan-500/40'
+                  ? 'border-[#3a4654] bg-[#202730] text-[#eceae4] hover:border-[#d99b26]'
+                  : 'border-[#d99b26]/70 bg-[#241e14] text-[#f0be59] hover:bg-[#302719]'
               }`}
             >
               {currentUser ? (
@@ -129,14 +133,14 @@ export function Navbar() {
                 <img
                   src={getUserAvatar(currentUser)}
                   alt={currentUser.displayName}
-                  className="h-5 w-5 rounded-sm object-cover border border-cyan-400/60"
+                  className="h-5 w-5 rounded-sm object-cover border border-[#3a4654]"
                 />
               ) : (
                 <User className="h-3.5 w-3.5" />
               )}
-              <span>{currentUser ? currentUser.displayName : 'Sign Up / In'}</span>
+              <span>{currentUser ? currentUser.displayName : 'Sign In'}</span>
               {currentUser?.tier === 'pro' && (
-                <span className="inline-flex items-center space-x-0.5 rounded-sm bg-amber-500/20 border border-amber-500/40 px-1 py-0.5 text-[9px] text-amber-300 font-black">
+                <span className="inline-flex items-center space-x-0.5 rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] text-[#101418] font-mono font-black">
                   <Crown className="h-2.5 w-2.5" />
                   <span>PRO</span>
                 </span>
@@ -145,24 +149,23 @@ export function Navbar() {
 
             <button
               onClick={() => setShowByokModal(true)}
-              className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+              className={`p-2 rounded-sm border transition-colors ${
                 hasByokKey
-                  ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-300 hover:bg-emerald-900/40'
-                  : 'border-tactical-700 bg-tactical-900 text-slate-400 hover:text-amber-300 hover:border-amber-500/40'
+                  ? 'border-emerald-600/50 bg-emerald-950/50 text-emerald-400 hover:bg-emerald-900/50'
+                  : 'border-[#2b3440] bg-[#1a2028] text-[#8d99a6] hover:text-[#d99b26] hover:border-[#3a4654]'
               }`}
-              title="Configure Bring Your Own Key (BYOK) for Gemini 2.5 Flash"
+              title={hasByokKey ? 'Gemini API Key Active (Click to edit)' : 'Optional: Bring Your Own Gemini API Key'}
             >
               <Key className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">{hasByokKey ? 'BYOK: Active' : 'BYOK'}</span>
             </button>
           </div>
 
-          {/* Mobile Menu Button */}
+          {/* Mobile Right Controls */}
           <div className="flex lg:hidden items-center space-x-2">
             {activeMatch && !isCurrentlyInActiveMatch && (
               <Link
                 href={`/match/${activeMatch.roomCode}`}
-                className="sm:hidden flex items-center space-x-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 text-[11px] font-bold"
+                className="sm:hidden flex items-center space-x-1 px-2.5 py-1.5 rounded-sm bg-emerald-600 text-[#101418] text-[11px] font-mono font-black uppercase"
               >
                 <PlayCircle className="h-3.5 w-3.5" />
                 <span>Resume</span>
@@ -170,7 +173,8 @@ export function Navbar() {
             )}
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg bg-tactical-900 text-slate-300 hover:text-white border border-tactical-800"
+              className="p-2 rounded-sm bg-[#202730] text-slate-200 hover:text-white border border-[#2b3440]"
+              aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -179,19 +183,22 @@ export function Navbar() {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-tactical-800 bg-tactical-950 px-4 py-3 space-y-2">
+          <div className="lg:hidden border-t border-[#2b3440] bg-[#15191f] px-4 py-3 space-y-1.5">
             {navLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = pathname === link.href;
+              const isActive =
+                link.href === '/'
+                  ? pathname === '/'
+                  : pathname === link.href || pathname?.startsWith(`${link.href}/`);
               return (
                 <Link
                   key={link.href}
                   href={link.href}
                   onClick={() => setMobileMenuOpen(false)}
-                  className={`flex items-center space-x-3 px-3 py-2 text-sm font-medium rounded-lg ${
+                  className={`flex items-center space-x-3 px-3 py-2.5 text-sm font-bold rounded-sm ${
                     isActive
-                      ? 'bg-tactical-800 text-amber-400 border border-amber-500/30'
-                      : 'text-slate-300 hover:bg-tactical-900'
+                      ? 'bg-[#202730] text-[#d99b26] border-l-2 border-l-[#d99b26]'
+                      : 'text-slate-300 hover:bg-[#1c222a]'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -199,16 +206,16 @@ export function Navbar() {
                 </Link>
               );
             })}
-            <div className="pt-2 border-t border-tactical-800 flex items-center space-x-2">
+            <div className="pt-2.5 mt-2 border-t border-[#2b3440] flex items-center space-x-2">
               <Link
                 href="/auth"
                 onClick={() => setMobileMenuOpen(false)}
-                className="flex-1 flex items-center justify-center space-x-2 py-2 rounded-sm bg-tactical-900 text-cyan-300 border border-cyan-500/30 text-xs font-mono font-bold"
+                className="flex-1 flex items-center justify-center space-x-2 py-2.5 rounded-sm bg-[#202730] text-[#eceae4] border border-[#3a4654] text-xs font-mono font-bold uppercase"
               >
-                <User className="h-4 w-4" />
-                <span>{currentUser ? currentUser.displayName : 'Sign Up / Sign In'}</span>
+                <User className="h-4 w-4 text-[#d99b26]" />
+                <span>{currentUser ? currentUser.displayName : 'Sign In / Create Account'}</span>
                 {currentUser?.tier === 'pro' && (
-                  <span className="rounded-sm bg-amber-500/20 border border-amber-500/40 px-1 py-0.5 text-[9px] text-amber-300">
+                  <span className="rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] text-[#101418] font-black">
                     PRO
                   </span>
                 )}
@@ -218,9 +225,10 @@ export function Navbar() {
                   setMobileMenuOpen(false);
                   setShowByokModal(true);
                 }}
-                className="px-3 py-2 rounded-sm bg-tactical-900 text-slate-300 border border-tactical-800 text-xs font-mono font-bold"
+                className="p-2.5 rounded-sm bg-[#1a2028] text-slate-300 border border-[#2b3440]"
+                title="API Key Settings"
               >
-                BYOK
+                <Key className="h-4 w-4" />
               </button>
             </div>
           </div>

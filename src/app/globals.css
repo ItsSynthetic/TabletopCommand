@@ -2,52 +2,57 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =====================================================
+   TABLETOP COMMAND — PHYSICAL WARGAMING TABLETOP THEME
+   Matte neoprene battlemat, machined gunmetal, burnished brass
+   ===================================================== */
 :root {
-  --bg-primary: #070b11;
-  --bg-surface: #0d141f;
-  --bg-elevated: #131d2c;
-  --border-subtle: #1e2d42;
-  --border-accent: #38bdf8;
-  --text-primary: #f1f5f9;
-  --text-muted: #94a3b8;
-  --accent-main: #f59e0b;
-  --accent-secondary: #06b6d4;
+  --bg-primary: #111418;
+  --bg-surface: #181d23;
+  --bg-elevated: #202730;
+  --border-subtle: #2b3440;
+  --border-accent: #d99b26;
+  --text-primary: #ece9e2;
+  --text-muted: #9aa3ae;
+  --accent-main: #d99b26;
+  --accent-secondary: #3b9ec4;
 }
 
 /* =====================================================
-   STARCRAFT: TMG — KOPRULU COMMAND CONSOLE THEME
-   Inspired by Brood War / SC2 Terran HUD & Protoss Matrix
+   STARCRAFT: TMG — TACTICAL BATTLEMAT & STEEL THEME
+   Grounded gunmetal, tactical olive/steel, burnished amber
    ===================================================== */
 html[data-game-theme='starcraft'] {
-  --bg-primary: #050a0e;
-  --bg-surface: #09131c;
-  --bg-elevated: #0e1e2b;
-  --border-subtle: #183446;
-  --border-accent: #22d3ee;
-  --text-primary: #e6f4f8;
-  --text-muted: #7da2b5;
-  --accent-main: #22d3ee;
-  --accent-secondary: #38f288;
+  --bg-primary: #101418;
+  --bg-surface: #171c22;
+  --bg-elevated: #1e262e;
+  --border-subtle: #2c3743;
+  --border-accent: #d99b26;
+  --text-primary: #eceae4;
+  --text-muted: #93a0ad;
+  --accent-main: #d99b26;
+  --accent-secondary: #3b9ec4;
 }
 
 html[data-game-theme='starcraft'] body {
-  background-color: #050a0e;
+  background-color: #101418;
+  /* Subtle neoprene battlemat 1-inch tabletop grid */
   background-image:
-    radial-gradient(circle at 15% 0%, rgba(14, 116, 144, 0.14), transparent 45%),
-    linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
+    radial-gradient(ellipse at 50% 0%, rgba(217, 155, 38, 0.06), transparent 60%),
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
 }
 
 /* =====================================================
    WARHAMMER 40,000 — IMPERIAL STRATEGIUM THEME
-   Inspired by Grimdark Brass, Iron Cogitator & Crimson Wax
+   Grimdark parchment slate, brass & crimson wax
    ===================================================== */
 html[data-game-theme='w40k'] {
-  --bg-primary: #0c0907;
-  --bg-surface: #15100c;
-  --bg-elevated: #1f1712;
-  --border-subtle: #3d2c1e;
+  --bg-primary: #120f0c;
+  --bg-surface: #1b1612;
+  --bg-elevated: #241d17;
+  --border-subtle: #3d3126;
   --border-accent: #c89b3c;
   --text-primary: #efe6d5;
   --text-muted: #a89882;
@@ -56,10 +61,12 @@ html[data-game-theme='w40k'] {
 }
 
 html[data-game-theme='w40k'] body {
-  background-color: #0c0907;
+  background-color: #120f0c;
   background-image:
-    radial-gradient(circle at 50% 0%, rgba(180, 83, 9, 0.14), transparent 50%),
-    radial-gradient(circle at 85% 90%, rgba(153, 27, 27, 0.10), transparent 45%);
+    radial-gradient(circle at 50% 0%, rgba(180, 83, 9, 0.10), transparent 55%),
+    linear-gradient(rgba(255, 235, 200, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 235, 200, 0.02) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
 }
 
 body {
@@ -69,23 +76,26 @@ body {
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
 }
 
-/* Authentic Console & Strategium Surface Utilities */
-.sc-console {
-  background-color: #09131c;
-  border: 1px solid #1b3b4e;
-  box-shadow: inset 0 1px 0 rgba(56, 242, 136, 0.08), 0 8px 24px rgba(0, 0, 0, 0.45);
+/* Tactile Tabletop Card & Field Manual Surfaces */
+.sc-console,
+.tabletop-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
-.sc-console-active {
-  background-color: #0b1824;
-  border: 1px solid #22d3ee;
-  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.15), 0 0 24px rgba(34, 211, 238, 0.08);
+.sc-console-active,
+.tabletop-card-active {
+  background-color: #1a2128;
+  border: 1px solid #3f5061;
+  border-top: 2px solid var(--accent-main);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px rgba(0, 0, 0, 0.42);
 }
 
 .w40k-slate {
-  background-color: #15100c;
+  background-color: #1b1612;
   border: 1px solid #4a3520;
-  box-shadow: inset 0 1px 0 rgba(212, 163, 56, 0.12), 0 8px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 0 rgba(212, 163, 56, 0.10), 0 4px 16px rgba(0, 0, 0, 0.45);
 }
 
 /* Custom Scrollbars */

@@ -504,11 +504,15 @@ export default function AuthAccountPage() {
               <ul className="space-y-2 text-xs text-slate-200">
                 <li className="flex items-center space-x-2">
                   <Sparkles className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span><strong>Gemini 2.5 Flash AI Rules Referee</strong> with citations</span>
+                  <span><strong>AI Rules Referee</strong> with instant citations</span>
                 </li>
                 <li className="flex items-center space-x-2">
                   <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                  <span>Context-aware in-match adjudication broadcast to both devices</span>
+                  <span><strong>Tabletop Photo Snapshots</strong> for pause/resume &amp; tournament logs</span>
+                </li>
+                <li className="flex items-center space-x-2">
+                  <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+                  <span>Context-aware in-match rulings broadcast to both devices</span>
                 </li>
                 <li className="flex items-center space-x-2">
                   <Check className="h-3.5 w-3.5 text-amber-400 shrink-0" />
