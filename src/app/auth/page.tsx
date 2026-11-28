@@ -138,8 +138,14 @@ export default function AuthAccountPage() {
             provider,
             u.location || 'Melbourne, Victoria'
           );
+          const withAccess =
+            updateCurrentUser({
+              role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
+              tier: u.tier === 'pro' ? 'pro' : 'free',
+              organizerStatus: u.isTo ? 'approved' : 'none',
+            }) || synced;
           window.dispatchEvent(new Event('tabletop-settings-changed'));
-          loadAccountData(synced);
+          loadAccountData(withAccess);
           redirectAfterAuth();
         }
       })

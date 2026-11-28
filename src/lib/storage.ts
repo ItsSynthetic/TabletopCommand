@@ -139,6 +139,8 @@ export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
   return freshRoom;
 }
 
+const reportedMatchTelemetry = new Set<string>();
+
 export function saveMatch(match: MatchRoom): void {
   const matches = getSavedMatches();
   const updatedMatch: MatchRoom = {
@@ -147,6 +149,35 @@ export function saveMatch(match: MatchRoom): void {
   };
   matches[match.roomCode.toUpperCase().trim()] = updatedMatch;
   saveAllMatches(matches);
+
+  if (isClient && match.roomCode) {
+    const code = match.roomCode.toUpperCase().trim();
+    const dedupeKey = `${code}:${match.status}:${match.depthModeP1}`;
+    if (!reportedMatchTelemetry.has(dedupeKey)) {
+      reportedMatchTelemetry.add(dedupeKey);
+      fetch('/api/telemetry/match', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          roomCode: code,
+          gameSystem: match.gameSystem,
+          playMode: match.depthModeP1 || 'guided',
+          status: match.status,
+          p1Faction: match.p1Faction || null,
+          p2Faction: match.p2Faction || null,
+          winner:
+            match.status === 'completed' && match.starcraftState
+              ? match.starcraftState.p1Vp > match.starcraftState.p2Vp
+                ? match.p1Name
+                : match.starcraftState.p2Vp > match.starcraftState.p1Vp
+                ? match.p2Name
+                : 'Draw'
+              : null,
+        }),
+      }).catch(() => {});
+    }
+  }
 }
 
 export function deleteMatch(roomCode: string): void {

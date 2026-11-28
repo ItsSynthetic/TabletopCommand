@@ -1,5 +1,12 @@
 import { getCloudflareContext } from '@opennextjs/cloudflare';
 
+export const OWNER_ADMIN_EMAILS = ['glenn.jones@gmail.com'];
+
+export function isOwnerAdminEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  return OWNER_ADMIN_EMAILS.includes(email.trim().toLowerCase());
+}
+
 export interface CfUserRecord {
   id: string;
   email: string;
@@ -11,6 +18,8 @@ export interface CfUserRecord {
   location: string;
   role: 'member' | 'moderator' | 'admin';
   tier: 'free' | 'pro';
+  is_to?: number;
+  last_seen_at?: string | null;
   password_hash?: string | null;
   created_at: string;
   updated_at: string;
@@ -24,6 +33,7 @@ export interface SessionPayload {
   provider: 'direct' | 'google' | 'apple';
   role: 'member' | 'moderator' | 'admin';
   tier: 'free' | 'pro';
+  isTo?: boolean;
   location: string;
   exp: number;
 }
@@ -35,8 +45,11 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 interface D1PreparedLike {
   bind(...values: unknown[]): {
     first<T = unknown>(): Promise<T | null>;
+    all<T = unknown>(): Promise<{ results: T[] }>;
     run(): Promise<unknown>;
   };
+  first<T = unknown>(): Promise<T | null>;
+  all<T = unknown>(): Promise<{ results: T[] }>;
 }
 
 interface D1DatabaseLike {
@@ -258,6 +271,7 @@ export async function upsertOAuthUser(
 ): Promise<CfUserRecord> {
   const now = new Date().toISOString();
   const normalizedEmail = profile.email.trim().toLowerCase();
+  const ownerAdmin = isOwnerAdminEmail(normalizedEmail);
   const cleanHandle = profile.username
     .trim()
     .toLowerCase()
@@ -274,8 +288,10 @@ export async function upsertOAuthUser(
       provider_sub: profile.providerSub,
       avatar_url: profile.avatarUrl || null,
       location: 'Melbourne, Victoria',
-      role: 'member',
-      tier: 'free',
+      role: ownerAdmin ? 'admin' : 'member',
+      tier: ownerAdmin ? 'pro' : 'free',
+      is_to: ownerAdmin ? 1 : 0,
+      last_seen_at: now,
       created_at: now,
       updated_at: now,
     };
@@ -289,10 +305,24 @@ export async function upsertOAuthUser(
     .first<CfUserRecord>();
 
   if (existing) {
+    const nextRole = ownerAdmin ? 'admin' : existing.role;
+    const nextTier = ownerAdmin ? 'pro' : existing.tier;
+    const nextIsTo = ownerAdmin ? 1 : existing.is_to || 0;
     await env.DB.prepare(
-      'UPDATE users SET display_name = COALESCE(NULLIF(?, ""), display_name), avatar_url = COALESCE(?, avatar_url), provider = ?, provider_sub = ?, updated_at = ? WHERE id = ?'
+      'UPDATE users SET display_name = COALESCE(NULLIF(?, ""), display_name), avatar_url = COALESCE(?, avatar_url), provider = ?, provider_sub = ?, role = ?, tier = ?, is_to = ?, last_seen_at = ?, updated_at = ? WHERE id = ?'
     )
-      .bind(profile.displayName, profile.avatarUrl || null, profile.provider, profile.providerSub, now, existing.id)
+      .bind(
+        profile.displayName,
+        profile.avatarUrl || null,
+        profile.provider,
+        profile.providerSub,
+        nextRole,
+        nextTier,
+        nextIsTo,
+        now,
+        now,
+        existing.id
+      )
       .run();
     return {
       ...existing,
@@ -300,13 +330,20 @@ export async function upsertOAuthUser(
       avatar_url: profile.avatarUrl || existing.avatar_url,
       provider: profile.provider,
       provider_sub: profile.providerSub,
+      role: nextRole,
+      tier: nextTier,
+      is_to: nextIsTo,
+      last_seen_at: now,
       updated_at: now,
     };
   }
 
   const id = `usr_${randomHex(12)}`;
+  const initialRole = ownerAdmin ? 'admin' : 'member';
+  const initialTier = ownerAdmin ? 'pro' : 'free';
+  const initialIsTo = ownerAdmin ? 1 : 0;
   await env.DB.prepare(
-    'INSERT INTO users (id, email, username, display_name, provider, provider_sub, avatar_url, location, role, tier, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+    'INSERT INTO users (id, email, username, display_name, provider, provider_sub, avatar_url, location, role, tier, is_to, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
   )
     .bind(
       id,
@@ -317,8 +354,10 @@ export async function upsertOAuthUser(
       profile.providerSub,
       profile.avatarUrl || null,
       'Melbourne, Victoria',
-      'member',
-      'free',
+      initialRole,
+      initialTier,
+      initialIsTo,
+      now,
       now,
       now
     )
@@ -333,8 +372,10 @@ export async function upsertOAuthUser(
     provider_sub: profile.providerSub,
     avatar_url: profile.avatarUrl || null,
     location: 'Melbourne, Victoria',
-    role: 'member',
-    tier: 'free',
+    role: initialRole,
+    tier: initialTier,
+    is_to: initialIsTo,
+    last_seen_at: now,
     created_at: now,
     updated_at: now,
   };
@@ -396,4 +437,30 @@ export function decodeJwtPayloadUnverified<T = Record<string, any>>(jwt: string)
   } catch {
     return null;
   }
+}
+
+export async function requireAdminSession(req: Request): Promise<{
+  env: AuthEnv;
+  session: SessionPayload;
+} | null> {
+  const env = await getAuthEnv();
+  const token = getCookieFromRequest(req, SESSION_COOKIE_NAME);
+  const session = await verifySessionToken(token, env);
+  if (!session) return null;
+
+  if (isOwnerAdminEmail(session.email)) {
+    return { env, session: { ...session, role: 'admin', tier: 'pro', isTo: true } };
+  }
+
+  if (env.DB) {
+    const dbUser = await env.DB.prepare('SELECT role FROM users WHERE id = ? LIMIT 1')
+      .bind(session.sub)
+      .first<{ role: string }>();
+    if (dbUser?.role === 'admin') {
+      return { env, session: { ...session, role: 'admin' } };
+    }
+    return null;
+  }
+
+  return session.role === 'admin' ? { env, session } : null;
 }

@@ -3,6 +3,7 @@ import {
   buildSessionCookie,
   getAuthEnv,
   hashPassword,
+  isOwnerAdminEmail,
   randomHex,
   signSessionToken,
 } from '@/lib/cfAuth';
@@ -31,6 +32,10 @@ export async function POST(req: Request) {
     const passwordHash = await hashPassword(password);
     const id = `usr_${randomHex(12)}`;
     const now = new Date().toISOString();
+    const ownerAdmin = isOwnerAdminEmail(email);
+    const initialRole = ownerAdmin ? 'admin' : 'member';
+    const initialTier = ownerAdmin ? 'pro' : 'free';
+    const initialIsTo = ownerAdmin ? 1 : 0;
 
     if (env.DB) {
       const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ? LIMIT 1')
@@ -44,9 +49,23 @@ export async function POST(req: Request) {
       }
 
       await env.DB.prepare(
-        'INSERT INTO users (id, email, username, display_name, provider, location, role, tier, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO users (id, email, username, display_name, provider, location, role, tier, is_to, password_hash, last_seen_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
-        .bind(id, email, username, displayName, 'direct', location, 'member', 'free', passwordHash, now, now)
+        .bind(
+          id,
+          email,
+          username,
+          displayName,
+          'direct',
+          location,
+          initialRole,
+          initialTier,
+          initialIsTo,
+          passwordHash,
+          now,
+          now,
+          now
+        )
         .run();
     }
 
@@ -57,8 +76,9 @@ export async function POST(req: Request) {
         username,
         displayName,
         provider: 'direct',
-        role: 'member',
-        tier: 'free',
+        role: initialRole,
+        tier: initialTier,
+        isTo: ownerAdmin,
         location,
       },
       env
@@ -72,8 +92,9 @@ export async function POST(req: Request) {
         username,
         displayName,
         provider: 'direct',
-        role: 'member',
-        tier: 'free',
+        role: initialRole,
+        tier: initialTier,
+        isTo: ownerAdmin,
         location,
       },
     });

@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import {
+  CfUserRecord,
   getAuthEnv,
   getCookieFromRequest,
+  isOwnerAdminEmail,
   SESSION_COOKIE_NAME,
   verifySessionToken,
 } from '@/lib/cfAuth';
@@ -23,17 +25,54 @@ export async function GET(req: Request) {
     return NextResponse.json({ authenticated: false, user: null, providers });
   }
 
+  let role = session.role;
+  let tier = session.tier;
+  let isTo = Boolean(session.isTo);
+  let location = session.location;
+  let displayName = session.displayName;
+  let username = session.username;
+
+  if (isOwnerAdminEmail(session.email)) {
+    role = 'admin';
+    tier = 'pro';
+    isTo = true;
+  }
+
+  // Always hydrate latest role / tier / TO access from Cloudflare D1
+  if (env.DB) {
+    try {
+      const dbUser = await env.DB.prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
+        .bind(session.sub)
+        .first<CfUserRecord>();
+      if (dbUser) {
+        role = isOwnerAdminEmail(dbUser.email) ? 'admin' : dbUser.role;
+        tier = isOwnerAdminEmail(dbUser.email) ? 'pro' : dbUser.tier;
+        isTo = isOwnerAdminEmail(dbUser.email) ? true : Boolean(dbUser.is_to);
+        location = dbUser.location || location;
+        displayName = dbUser.display_name || displayName;
+        username = dbUser.username || username;
+        // Touch last_seen_at in background
+        await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
+          .bind(new Date().toISOString(), dbUser.id)
+          .run();
+      }
+    } catch {
+      // Fallback to signed session claims
+    }
+  }
+
   return NextResponse.json({
     authenticated: true,
     user: {
       id: session.sub,
       email: session.email,
-      username: session.username,
-      displayName: session.displayName,
+      username,
+      displayName,
       provider: session.provider,
-      role: session.role,
-      tier: session.tier,
-      location: session.location,
+      role,
+      tier,
+      isTo,
+      location,
     },
     providers,
   });

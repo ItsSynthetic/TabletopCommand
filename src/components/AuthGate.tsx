@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getCurrentUser, signInOrRegisterUser } from '@/lib/storage';
+import { getCurrentUser, signInOrRegisterUser, updateCurrentUser } from '@/lib/storage';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 
 const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC'];
@@ -46,6 +46,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             u.provider === 'google' || u.provider === 'apple' ? u.provider : 'direct',
             u.location || 'Melbourne, Victoria'
           );
+          updateCurrentUser({
+            role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
+            tier: u.tier === 'pro' ? 'pro' : 'free',
+            organizerStatus: u.isTo ? 'approved' : 'none',
+          });
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           setIsSignedIn(true);
         } else {

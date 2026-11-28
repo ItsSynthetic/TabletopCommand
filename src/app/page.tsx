@@ -37,6 +37,7 @@ import {
 import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { WelcomeShowcaseModal } from '@/components/WelcomeShowcaseModal';
 
 export default function HomePage() {
   const router = useRouter();
@@ -48,6 +49,7 @@ export default function HomePage() {
   const [p2Faction, setP2Faction] = useState('Zerg');
   const [savedArmies, setSavedArmies] = useState<SavedArmy[]>([]);
   const [p1SavedArmyId, setP1SavedArmyId] = useState<string>('');
+  const [showWelcome, setShowWelcome] = useState(false);
   const [p2SavedArmyId, setP2SavedArmyId] = useState<string>('');
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [recentMatches, setRecentMatches] = useState<MatchRoom[]>([]);
@@ -188,6 +190,7 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-8">
+      <WelcomeShowcaseModal forceOpen={showWelcome} onCloseForce={() => setShowWelcome(false)} />
       {/* Return to Active Game Banner */}
       {activeMatch && (
         <div className="tabletop-card rounded-md border-l-4 border-l-emerald-500 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
@@ -243,6 +246,14 @@ export default function HomePage() {
 
           {/* Quick Demo Launch */}
           <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              onClick={() => setShowWelcome(true)}
+              className="flex items-center space-x-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] border border-[#d99b26]/50 px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-colors"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Site Tour</span>
+            </button>
+
             <button
               onClick={() => handleLaunchDemo('starcraft_tmg')}
               className="flex items-center space-x-2 rounded-sm bg-[#202730] hover:bg-[#28323e] text-[#eceae4] border border-[#3a4654] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-colors"
