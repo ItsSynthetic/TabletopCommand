@@ -22,7 +22,7 @@ import {
   getSavedMatches,
   getSavedArmies,
 } from '@/lib/storage';
-import { getSupabase, isSupabaseConfigured } from '@/lib/supabase';
+import { getSupabase, isSupabaseConfigured, isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import {
   User,
   MapPin,
@@ -620,11 +620,12 @@ export default function AuthAccountPage() {
                 </span>
               </div>
 
-              {/* Site & Community Role Selector (Admin / Moderator / Member) */}
+              {/* Site & Community Role Selector (Local Preview Only; in Production roles are managed in Supabase) */}
+              {isDemoPrivilegeEscalationAllowed && (
               <div className="pt-3 border-t border-[#2b3440] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-mono font-bold uppercase text-slate-300">
-                    Site &amp; Community Role
+                    Site &amp; Community Role (Local Preview)
                   </span>
                   {(user.role || 'member') === 'admin' && (
                     <Link
@@ -663,6 +664,7 @@ export default function AuthAccountPage() {
                   })}
                 </div>
               </div>
+              )}
             </div>
 
             {/* Preferred Faction VS Portraits (3 Per Race) & Leaderboard Avatar */}

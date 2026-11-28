@@ -14,6 +14,8 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   username TEXT UNIQUE NOT NULL,
   display_name TEXT,
   avatar_url TEXT,
+  role TEXT CHECK (role IN ('admin', 'moderator', 'member')) DEFAULT 'member' NOT NULL,
+  tier TEXT CHECK (tier IN ('free', 'pro')) DEFAULT 'free' NOT NULL,
   rating_40k INTEGER DEFAULT 1200,
   rating_starcraft INTEGER DEFAULT 1200,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -156,13 +158,26 @@ ALTER PUBLICATION supabase_realtime ADD TABLE public.tournament_pairings;
 -- Zero-signup guest play supported via room_code access
 -- ====================================================================
 
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.matches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.match_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.clubs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.club_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.rule_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tournaments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tournament_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.tournament_pairings ENABLE ROW LEVEL SECURITY;
+
+-- Profiles: Public read of safe display data; users can only update their own display fields (NEVER role/tier)
+CREATE POLICY "Public read profiles" ON public.profiles FOR SELECT USING (true);
+CREATE POLICY "Users insert own profile" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id AND role = 'member' AND tier = 'free');
+CREATE POLICY "Users update own profile safely" ON public.profiles FOR UPDATE
+  USING (auth.uid() = id)
+  WITH CHECK (
+    auth.uid() = id
+    AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+    AND tier = (SELECT p.tier FROM public.profiles p WHERE p.id = auth.uid())
+  );
 
 -- Matches: Public read and write permitted by room_code (Drop-in guest sessions)
 CREATE POLICY "Public read matches" ON public.matches FOR SELECT USING (true);
@@ -173,10 +188,26 @@ CREATE POLICY "Public update matches" ON public.matches FOR UPDATE USING (true);
 CREATE POLICY "Public read match_events" ON public.match_events FOR SELECT USING (true);
 CREATE POLICY "Public insert match_events" ON public.match_events FOR INSERT WITH CHECK (true);
 
--- Rule Chunks: Public read
+-- Rule Chunks: Public read; admin-only writes
 CREATE POLICY "Public read rule_chunks" ON public.rule_chunks FOR SELECT USING (true);
 
--- Tournaments: Public read
+-- Clubs: Public read; authenticated owner writes
+CREATE POLICY "Public read clubs" ON public.clubs FOR SELECT USING (true);
+CREATE POLICY "Owners create clubs" ON public.clubs FOR INSERT WITH CHECK (auth.uid() = owner_id);
+CREATE POLICY "Owners update clubs" ON public.clubs FOR UPDATE USING (auth.uid() = owner_id);
+CREATE POLICY "Public read club_members" ON public.club_members FOR SELECT USING (true);
+CREATE POLICY "Users join clubs" ON public.club_members FOR INSERT WITH CHECK (auth.uid() = user_id AND role = 'member');
+
+-- Tournaments: Public read; authenticated organizer/participant writes only
 CREATE POLICY "Public read tournaments" ON public.tournaments FOR SELECT USING (true);
+CREATE POLICY "Organizers create tournaments" ON public.tournaments FOR INSERT WITH CHECK (auth.uid() = organizer_id);
+CREATE POLICY "Organizers update tournaments" ON public.tournaments FOR UPDATE USING (auth.uid() = organizer_id);
+CREATE POLICY "Public read participants" ON public.tournament_participants FOR SELECT USING (true);
+CREATE POLICY "Users register self" ON public.tournament_participants FOR INSERT WITH CHECK (auth.uid() = user_id);
 CREATE POLICY "Public read pairings" ON public.tournament_pairings FOR SELECT USING (true);
-CREATE POLICY "Public update pairings" ON public.tournament_pairings FOR UPDATE USING (true);
+CREATE POLICY "Participants or organizer update pairings" ON public.tournament_pairings FOR UPDATE
+  USING (
+    auth.uid() = player1_id
+    OR auth.uid() = player2_id
+    OR auth.uid() IN (SELECT organizer_id FROM public.tournaments WHERE id = tournament_id)
+  );

@@ -12,6 +12,12 @@ export const isSupabaseConfigured = Boolean(
   !supabaseUrl.includes('your-project')
 );
 
+/**
+ * Security Guard: Local demo self-promotion controls (Demo Admin, Unlock Pro Now,
+ * Approve TO Now) are strictly disabled once live Supabase Auth is configured.
+ */
+export const isDemoPrivilegeEscalationAllowed = !isSupabaseConfigured;
+
 let supabaseInstance: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {

@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import { MatchPhoto } from '@/lib/types';
 import { isProUser, getCurrentUser, updateCurrentUser, signInOrRegisterUser } from '@/lib/storage';
+import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import { Camera, Upload, X, Trash2, PauseCircle, PlayCircle, Image as ImageIcon, Crown, Lock } from 'lucide-react';
 
 interface MatchPhotoModalProps {
@@ -184,13 +185,15 @@ export function MatchPhotoModal({
                 <Crown className="h-3.5 w-3.5" />
                 <span>Upgrade to Command Pro</span>
               </Link>
-              <button
-                type="button"
-                onClick={handleUnlockProDemo}
-                className="px-3 py-2 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono text-[11px] font-bold"
-              >
-                Demo: Unlock Pro Now
-              </button>
+              {isDemoPrivilegeEscalationAllowed && (
+                <button
+                  type="button"
+                  onClick={handleUnlockProDemo}
+                  className="px-3 py-2 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono text-[11px] font-bold"
+                >
+                  Demo: Unlock Pro Now
+                </button>
+              )}
             </div>
           </div>
         ) : (

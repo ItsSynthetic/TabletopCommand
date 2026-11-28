@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { GameSystem, RefereeChatMessage } from '@/lib/types';
 import { getStoredByokKey, isProUser, getCurrentUser, signInOrRegisterUser, updateCurrentUser } from '@/lib/storage';
+import { getSupabase } from '@/lib/supabase';
 
 interface RefereeWidgetProps {
   gameSystem: GameSystem;
@@ -134,13 +135,21 @@ export function RefereeWidget({
 
     try {
       const byokKey = getStoredByokKey();
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'x-user-tier': 'pro',
+        ...(byokKey ? { 'x-gemini-api-key': byokKey } : {}),
+      };
+      const sb = getSupabase();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data.session?.access_token) {
+          headers['Authorization'] = `Bearer ${data.session.access_token}`;
+        }
+      }
       const res = await fetch('/api/referee', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-user-tier': 'pro',
-          ...(byokKey ? { 'x-gemini-api-key': byokKey } : {}),
-        },
+        headers,
         body: JSON.stringify({
           gameSystem,
           question: queryText,

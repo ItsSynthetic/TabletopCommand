@@ -12,6 +12,7 @@ import {
   signOutUser,
   getEffectiveUserRole,
 } from '@/lib/storage';
+import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import {
   ShieldAlert,
   ToggleLeft,
@@ -158,12 +159,14 @@ export default function AdminPage() {
             Only accounts with the <strong>Admin</strong> role can enable or disable site capabilities. Use the preview button below to switch your local test account to Site Admin.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <button
-              onClick={() => handleSwitchRole('admin')}
-              className="px-5 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-xs font-black uppercase"
-            >
-              Demo: Switch to Site Admin
-            </button>
+            {isDemoPrivilegeEscalationAllowed && (
+              <button
+                onClick={() => handleSwitchRole('admin')}
+                className="px-5 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-xs font-black uppercase"
+              >
+                Demo: Switch to Site Admin
+              </button>
+            )}
             <Link
               href="/"
               className="px-5 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono text-xs font-bold uppercase"

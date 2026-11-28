@@ -14,6 +14,7 @@ import {
   getSiteSettings,
 } from '@/lib/storage';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
+import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import { generateSwissPairings } from '@/lib/swissEngine';
 import {
   Trophy,
@@ -335,12 +336,14 @@ export default function TournamentsPage() {
               <span className="px-3 py-2 rounded-sm bg-amber-950/50 text-amber-300 border border-amber-500/40 font-mono text-xs font-bold">
                 TO Access: Pending Review
               </span>
-              <button
-                onClick={handleApproveTODemo}
-                className="px-3.5 py-2 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase"
-              >
-                Demo: Approve TO Now
-              </button>
+              {isDemoPrivilegeEscalationAllowed && (
+                <button
+                  onClick={handleApproveTODemo}
+                  className="px-3.5 py-2 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase"
+                >
+                  Demo: Approve TO Now
+                </button>
+              )}
             </div>
           ) : (
             <button
