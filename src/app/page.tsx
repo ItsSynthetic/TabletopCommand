@@ -52,6 +52,7 @@ export default function HomePage() {
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [recentMatches, setRecentMatches] = useState<MatchRoom[]>([]);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState<boolean>(false);
 
   // Dynamically switch global palette & theme based on selected game system
   useEffect(() => {
@@ -68,15 +69,20 @@ export default function HomePage() {
     );
     setActiveMatch(getActiveMatch());
     const user = getCurrentUser();
+    setIsSignedIn(Boolean(user));
     if (user?.displayName) {
       setP1Name(user.displayName);
     }
     setSavedArmies(getSavedArmies('starcraft_tmg'));
   }, []);
 
-  // Create and launch new match
+  // Create and launch new match (requires free account)
   const handleCreateMatch = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!getCurrentUser()) {
+      router.push('/auth');
+      return;
+    }
     if (depthMode === 'quick_log') {
       router.push('/quick-log');
       return;
@@ -530,13 +536,23 @@ export default function HomePage() {
 
             {/* Submit */}
             <div className="pt-2">
-              <button
-                type="submit"
-                className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
-              >
-                <span>Start Tabletop Match</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
+              {isSignedIn ? (
+                <button
+                  type="submit"
+                  className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
+                >
+                  <span>Start Tabletop Match</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                <Link
+                  href="/auth"
+                  className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
+                >
+                  <span>Create Free Account to Start Match</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              )}
             </div>
           </form>
         </div>

@@ -171,6 +171,7 @@ export default function AuthAccountPage() {
       'direct',
       effectiveLocation
     );
+    window.dispatchEvent(new Event('tabletop-settings-changed'));
     loadAccountData(created);
   };
 
@@ -202,6 +203,7 @@ export default function AuthAccountPage() {
       provider,
       effectiveLocation
     );
+    window.dispatchEvent(new Event('tabletop-settings-changed'));
     loadAccountData(created);
   };
 
@@ -224,6 +226,7 @@ export default function AuthAccountPage() {
       await supabase.auth.signOut();
     }
     signOutUser();
+    window.dispatchEvent(new Event('tabletop-settings-changed'));
     setUser(null);
   };
 
