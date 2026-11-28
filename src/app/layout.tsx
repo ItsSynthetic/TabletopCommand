@@ -3,6 +3,7 @@ import './globals.css';
 import { Navbar } from '@/components/Navbar';
 import { AuthGate } from '@/components/AuthGate';
 import { FloatingAiRulesWidget } from '@/components/FloatingAiRulesWidget';
+import { SiteFooter } from '@/components/SiteFooter';
 
 export const metadata: Metadata = {
   title: 'Tabletop Command | Wargaming Companion, Rules Referee & Tournament Engine',
@@ -26,9 +27,10 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className="bg-tactical-950 text-slate-100 antialiased selection:bg-amber-500 selection:text-black overflow-x-hidden">
         <Navbar />
-        <main className="min-h-[calc(100vh-65px)] pb-12">
+        <main className="min-h-[calc(100vh-115px)] pb-12">
           <AuthGate>{children}</AuthGate>
         </main>
+        <SiteFooter />
         <FloatingAiRulesWidget />
       </body>
     </html>

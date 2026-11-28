@@ -3,7 +3,15 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { getCurrentUser, signInOrRegisterUser, updateCurrentUser } from '@/lib/storage';
+import {
+  getCurrentUser,
+  signInOrRegisterUser,
+  updateCurrentUser,
+  hydrateSiteSettingsFromCloud,
+  hydrateArmiesFromCloud,
+  hydrateCommunityFromCloud,
+  hydrateTournamentsFromCloud,
+} from '@/lib/storage';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { UsernameSetupModal } from './UsernameSetupModal';
 
@@ -12,7 +20,15 @@ const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC'];
 function isPublicPath(pathname: string | null): boolean {
   if (!pathname) return true;
   const p = pathname.toLowerCase();
-  if (p === '/' || p === '/auth' || p.startsWith('/auth/')) return true;
+  if (
+    p === '/' ||
+    p === '/auth' ||
+    p.startsWith('/auth/') ||
+    p === '/privacy' ||
+    p === '/terms'
+  ) {
+    return true;
+  }
   if (p.startsWith('/match/')) {
     const code = pathname.slice('/match/'.length).split('/')[0].toUpperCase();
     return PUBLIC_DEMO_ROOM_CODES.includes(code);
@@ -42,6 +58,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     };
     sync();
 
+    // Always hydrate global Admin feature flags from Cloudflare D1
+    hydrateSiteSettingsFromCloud();
+
     // Hydrate from Cloudflare HttpOnly session cookie (Google / Apple / Email auth)
     fetch('/api/auth/session', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
@@ -67,6 +86,10 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           });
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           setIsSignedIn(true);
+          // Sync user's armies, shared community threads & shared tournaments from D1
+          hydrateArmiesFromCloud();
+          hydrateCommunityFromCloud();
+          hydrateTournamentsFromCloud();
           if (u.usernameSet === false) {
             setNeedsUsernameSetup(true);
             setInitialRealName(u.realName || null);

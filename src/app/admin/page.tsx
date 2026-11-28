@@ -85,11 +85,24 @@ interface AdminStatsPayload {
   recentMatches: AdminMatchRow[];
 }
 
+interface AdminFeedbackRow {
+  id: string;
+  user_id: string | null;
+  username: string;
+  email: string | null;
+  category: string;
+  page_path: string;
+  message: string;
+  status: 'open' | 'resolved';
+  created_at: string;
+}
+
 export default function AdminPage() {
   const [user, setUser] = useState<UserAccount | null>(null);
   const [settings, setSettings] = useState<SiteFeatureFlags>(getSiteSettings());
-  const [tab, setTab] = useState<'stats' | 'users' | 'modules'>('stats');
+  const [tab, setTab] = useState<'stats' | 'users' | 'feedback' | 'modules'>('stats');
   const [stats, setStats] = useState<AdminStatsPayload | null>(null);
+  const [feedbackList, setFeedbackList] = useState<AdminFeedbackRow[]>([]);
   const [loadingStats, setLoadingStats] = useState(false);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
@@ -100,19 +113,45 @@ export default function AdminPage() {
     setLoadingStats(true);
     setStatsError(null);
     try {
-      const res = await fetch('/api/admin/stats', { credentials: 'include' });
-      const data = await res.json();
-      if (!res.ok) {
+      const [statsRes, fbRes] = await Promise.all([
+        fetch('/api/admin/stats', { credentials: 'include' }),
+        fetch('/api/admin/feedback', { credentials: 'include' }),
+      ]);
+      const data = await statsRes.json();
+      if (!statsRes.ok) {
         setStatsError(data.error || 'Could not load Cloudflare D1 statistics.');
         return;
       }
       setStats(data);
+      if (fbRes.ok) {
+        const fbData = await fbRes.json();
+        setFeedbackList(fbData.feedback || []);
+      }
     } catch {
       setStatsError('Unable to reach /api/admin/stats.');
     } finally {
       setLoadingStats(false);
     }
   }, []);
+
+  const handleToggleFeedbackStatus = async (item: AdminFeedbackRow) => {
+    const nextStatus = item.status === 'resolved' ? 'open' : 'resolved';
+    try {
+      const res = await fetch('/api/admin/feedback', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ id: item.id, status: nextStatus }),
+      });
+      if (res.ok) {
+        setFeedbackList((prev) =>
+          prev.map((f) => (f.id === item.id ? { ...f, status: nextStatus } : f))
+        );
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   useEffect(() => {
     const sync = () => {
@@ -318,6 +357,19 @@ export default function AdminPage() {
               <span>User Access ({stats?.totals.totalUsers ?? 0})</span>
             </button>
             <button
+              onClick={() => setTab('feedback')}
+              className={`flex items-center space-x-2 px-4 py-2 rounded-sm font-mono text-xs font-bold uppercase transition-colors ${
+                tab === 'feedback'
+                  ? 'bg-[#d99b26] text-[#101418]'
+                  : 'bg-[#1a2028] text-slate-300 border border-[#2b3440] hover:border-[#3d4a5a]'
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              <span>
+                Beta Feedback ({feedbackList.filter((f) => f.status === 'open').length} open)
+              </span>
+            </button>
+            <button
               onClick={() => setTab('modules')}
               className={`flex items-center space-x-2 px-4 py-2 rounded-sm font-mono text-xs font-bold uppercase transition-colors ${
                 tab === 'modules'
@@ -329,6 +381,66 @@ export default function AdminPage() {
               <span>Site Modules</span>
             </button>
           </div>
+
+          {/* TAB: BETA FEEDBACK INBOX */}
+          {tab === 'feedback' && (
+            <div className="tabletop-card rounded-md p-5 space-y-4">
+              <div>
+                <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-white">
+                  Beta Tester Bug Reports &amp; Rules Feedback
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Submitted from the site footer across any page and saved directly to Cloudflare D1.
+                </p>
+              </div>
+
+              {!feedbackList.length ? (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  No beta feedback submitted yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {feedbackList.map((fb) => (
+                    <div
+                      key={fb.id}
+                      className={`p-4 rounded-sm border flex flex-wrap items-start justify-between gap-3 ${
+                        fb.status === 'resolved'
+                          ? 'bg-[#12161c] border-[#242c36] opacity-70'
+                          : 'bg-[#181e26] border-[#344050]'
+                      }`}
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-[240px]">
+                        <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono uppercase">
+                          <span className="px-2 py-0.5 rounded-sm bg-[#d99b26]/20 border border-[#d99b26]/50 text-[#d99b26] font-bold">
+                            {fb.category}
+                          </span>
+                          <span className="text-white font-bold">@{fb.username}</span>
+                          <span className="text-slate-400">on {fb.page_path}</span>
+                          <span className="text-slate-500">
+                            · {new Date(fb.created_at).toLocaleString()}
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
+                          {fb.message}
+                        </p>
+                      </div>
+
+                      <button
+                        onClick={() => handleToggleFeedbackStatus(fb)}
+                        className={`px-3 py-1.5 rounded-sm font-mono text-[11px] font-bold uppercase border transition-colors shrink-0 ${
+                          fb.status === 'resolved'
+                            ? 'bg-emerald-950/60 text-emerald-300 border-emerald-600/50'
+                            : 'bg-[#202730] text-slate-200 border-[#3a4654] hover:border-[#d99b26]'
+                        }`}
+                      >
+                        {fb.status === 'resolved' ? 'Resolved (Reopen)' : 'Mark Resolved'}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* TAB 1: LIVE STATS & TELEMETRY */}
           {tab === 'stats' && (

@@ -245,6 +245,37 @@ export function getSavedTournaments(): Tournament[] {
 export function saveTournaments(tournaments: Tournament[]): void {
   if (!isClient) return;
   localStorage.setItem(TOURNAMENTS_KEY, JSON.stringify(tournaments));
+  // Sync tournaments to Cloudflare D1 in background
+  for (const t of tournaments) {
+    fetch('/api/tournaments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ tournament: t }),
+    }).catch(() => {});
+  }
+}
+
+export async function hydrateTournamentsFromCloud(): Promise<Tournament[]> {
+  if (!isClient) return SAMPLE_TOURNAMENTS;
+  try {
+    const res = await fetch('/api/tournaments', { credentials: 'include' });
+    if (!res.ok) return getSavedTournaments();
+    const data = await res.json();
+    if (Array.isArray(data.tournaments) && data.tournaments.length > 0) {
+      // Merge cloud tournaments with seed tournaments by id (cloud wins)
+      const byId = new Map<string, Tournament>();
+      for (const s of SAMPLE_TOURNAMENTS) byId.set(s.id, s);
+      for (const c of data.tournaments as Tournament[]) byId.set(c.id, c);
+      const merged = Array.from(byId.values());
+      localStorage.setItem(TOURNAMENTS_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local cache
+  }
+  return getSavedTournaments();
 }
 
 // ==========================================
@@ -402,6 +433,12 @@ export function saveUserArmy(army: SavedArmy): SavedArmy {
     list.unshift(updated);
   }
   localStorage.setItem(SAVED_ARMIES_KEY, JSON.stringify(list));
+  fetch('/api/armies', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ army: updated }),
+  }).catch(() => {});
   return updated;
 }
 
@@ -411,6 +448,33 @@ export function deleteUserArmy(armyId: string): void {
   const list: SavedArmy[] = raw ? JSON.parse(raw) : [];
   const filtered = list.filter((a) => a.id !== armyId);
   localStorage.setItem(SAVED_ARMIES_KEY, JSON.stringify(filtered));
+  fetch(`/api/armies?id=${encodeURIComponent(armyId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+  }).catch(() => {});
+}
+
+export async function hydrateArmiesFromCloud(): Promise<SavedArmy[]> {
+  if (!isClient) return [];
+  try {
+    const res = await fetch('/api/armies', { credentials: 'include' });
+    if (!res.ok) return getSavedArmies();
+    const data = await res.json();
+    if (Array.isArray(data.armies)) {
+      const localRaw = localStorage.getItem(SAVED_ARMIES_KEY);
+      const localList: SavedArmy[] = localRaw ? JSON.parse(localRaw) : [];
+      const byId = new Map<string, SavedArmy>();
+      for (const a of localList) byId.set(a.id, a);
+      for (const c of data.armies as SavedArmy[]) byId.set(c.id, c);
+      const merged = Array.from(byId.values());
+      localStorage.setItem(SAVED_ARMIES_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local cache
+  }
+  return getSavedArmies();
 }
 
 // ==========================================
@@ -497,11 +561,45 @@ export function getForumPosts(): ForumPost[] {
   }
 }
 
+function syncForumPostToCloud(post: ForumPost | undefined): void {
+  if (!isClient || !post) return;
+  fetch('/api/community', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    body: JSON.stringify({ thread: post }),
+  }).catch(() => {});
+}
+
+export async function hydrateCommunityFromCloud(): Promise<ForumPost[]> {
+  if (!isClient) return SEED_FORUM_POSTS;
+  try {
+    const res = await fetch('/api/community', { credentials: 'include' });
+    if (!res.ok) return getForumPosts();
+    const data = await res.json();
+    if (Array.isArray(data.threads) && data.threads.length > 0) {
+      const byId = new Map<string, ForumPost>();
+      for (const s of SEED_FORUM_POSTS) byId.set(s.id, s);
+      for (const c of data.threads as ForumPost[]) byId.set(c.id, c);
+      const merged = Array.from(byId.values()).sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local
+  }
+  return getForumPosts();
+}
+
 export function createForumPost(post: ForumPost): ForumPost[] {
   const existing = getForumPosts();
   const updated = [post, ...existing];
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(post);
   }
   return updated;
 }
@@ -512,6 +610,7 @@ export function addForumReply(postId: string, reply: ForumReply): ForumPost[] {
   );
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(updated.find((p) => p.id === postId));
   }
   return updated;
 }
@@ -522,6 +621,7 @@ export function likeForumPost(postId: string): ForumPost[] {
   );
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(updated.find((p) => p.id === postId));
   }
   return updated;
 }
@@ -530,6 +630,10 @@ export function deleteForumPost(postId: string): ForumPost[] {
   const updated = getForumPosts().filter((p) => p.id !== postId);
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    fetch(`/api/community?id=${encodeURIComponent(postId)}`, {
+      method: 'DELETE',
+      credentials: 'include',
+    }).catch(() => {});
   }
   return updated;
 }
@@ -540,6 +644,7 @@ export function togglePinForumPost(postId: string): ForumPost[] {
   );
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(updated.find((p) => p.id === postId));
   }
   return updated;
 }
@@ -550,6 +655,7 @@ export function toggleLockForumPost(postId: string): ForumPost[] {
   );
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(updated.find((p) => p.id === postId));
   }
   return updated;
 }
@@ -562,6 +668,7 @@ export function deleteForumReply(postId: string, replyId: string): ForumPost[] {
   );
   if (isClient) {
     localStorage.setItem(FORUM_POSTS_KEY, JSON.stringify(updated));
+    syncForumPostToCloud(updated.find((p) => p.id === postId));
   }
   return updated;
 }
@@ -597,8 +704,32 @@ export function saveSiteSettings(partial: Partial<SiteFeatureFlags>): SiteFeatur
   if (isClient) {
     localStorage.setItem(SITE_SETTINGS_KEY, JSON.stringify(updated));
     window.dispatchEvent(new Event('tabletop-settings-changed'));
+    fetch('/api/site-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ settings: updated }),
+    }).catch(() => {});
   }
   return updated;
+}
+
+export async function hydrateSiteSettingsFromCloud(): Promise<SiteFeatureFlags> {
+  if (!isClient) return DEFAULT_SITE_SETTINGS;
+  try {
+    const res = await fetch('/api/site-settings');
+    if (!res.ok) return getSiteSettings();
+    const data = await res.json();
+    if (data?.settings) {
+      const merged: SiteFeatureFlags = { ...DEFAULT_SITE_SETTINGS, ...data.settings };
+      localStorage.setItem(SITE_SETTINGS_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local cache
+  }
+  return getSiteSettings();
 }
 
 export function getEffectiveUserRole(user?: UserAccount | null): SiteRole {
