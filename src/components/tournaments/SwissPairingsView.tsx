@@ -3,17 +3,19 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { TournamentPairing, GameSystem } from '@/lib/types';
-import { Trophy, Swords, CheckCircle2, Play, ExternalLink } from 'lucide-react';
+import { Trophy, Swords, CheckCircle2, Play, ExternalLink, ShieldAlert } from 'lucide-react';
 
 interface SwissPairingsViewProps {
   pairings: TournamentPairing[];
   gameSystem: GameSystem;
+  isTournamentAdmin?: boolean;
   onUpdateScore: (pairingId: string, p1Vp: number, p2Vp: number, winnerId: string) => void;
 }
 
 export function SwissPairingsView({
   pairings,
   gameSystem,
+  isTournamentAdmin = false,
   onUpdateScore,
 }: SwissPairingsViewProps) {
   const [editingPairingId, setEditingPairingId] = useState<string | null>(null);
@@ -56,13 +58,25 @@ export function SwissPairingsView({
                   TABLE {p.tableNumber}
                 </span>
                 {p.matchRoomCode && (
-                  <Link
-                    href={`/match/${p.matchRoomCode}`}
-                    className="flex items-center space-x-1 text-xs text-cyan-400 hover:underline font-mono"
-                  >
-                    <span>Room: {p.matchRoomCode}</span>
-                    <ExternalLink className="h-3 w-3" />
-                  </Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link
+                      href={`/match/${p.matchRoomCode}`}
+                      className="flex items-center space-x-1.5 px-2.5 py-1 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] text-[11px] font-mono font-black uppercase"
+                    >
+                      <Play className="h-3 w-3" />
+                      <span>Join Table {p.matchRoomCode}</span>
+                    </Link>
+                    {isTournamentAdmin && (
+                      <Link
+                        href={`/match/${p.matchRoomCode}`}
+                        className="flex items-center space-x-1 px-2.5 py-1 rounded-sm bg-[#161b22] hover:bg-[#202730] text-emerald-300 border border-emerald-500/40 text-[10px] font-mono font-bold uppercase"
+                        title="Enter this match room with Tournament Admin powers to remove players or override state"
+                      >
+                        <ShieldAlert className="h-3 w-3" />
+                        <span>Admin Match</span>
+                      </Link>
+                    )}
+                  </div>
                 )}
               </div>
 

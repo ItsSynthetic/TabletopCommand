@@ -1,8 +1,11 @@
 import { NextResponse } from 'next/server';
 import {
+  CfUserRecord,
   getAuthEnv,
   getCookieFromRequest,
+  isOwnerAdminEmail,
   SESSION_COOKIE_NAME,
+  SessionPayload,
   verifySessionToken,
 } from '@/lib/cfAuth';
 import { MatchRoom, PlayerIndex } from '@/lib/types';
@@ -20,6 +23,27 @@ interface MatchRoomDbRow {
   updated_at: string;
 }
 
+async function checkIsTournamentAdmin(
+  env: Awaited<ReturnType<typeof getAuthEnv>>,
+  session: SessionPayload | null
+): Promise<boolean> {
+  if (!session) return false;
+  if (isOwnerAdminEmail(session.email) || session.role === 'admin' || session.isTo) {
+    return true;
+  }
+  if (env.DB) {
+    const dbUser = await env.DB.prepare('SELECT email, role, is_to FROM users WHERE id = ? LIMIT 1')
+      .bind(session.sub)
+      .first<Pick<CfUserRecord, 'email' | 'role' | 'is_to'>>();
+    if (dbUser) {
+      return (
+        isOwnerAdminEmail(dbUser.email) || dbUser.role === 'admin' || Boolean(dbUser.is_to)
+      );
+    }
+  }
+  return false;
+}
+
 function resolveSeat(
   row: MatchRoomDbRow,
   userId: string | null
@@ -31,10 +55,14 @@ function resolveSeat(
     if (userId && row.p1_user_id === userId) {
       return { mySeat: 'single_device', isTwoDevicePvp: false };
     }
-    if (userId && !row.p2_user_id && row.p1_user_id && row.p1_user_id !== userId) {
+    if (userId && row.p2_user_id === userId) {
+      return { mySeat: 2, isTwoDevicePvp: false };
+    }
+    if (userId && (row.p1_user_id || row.p2_user_id)) {
       return { mySeat: 'spectator', isTwoDevicePvp: false };
     }
-    return { mySeat: 'single_device', isTwoDevicePvp: false };
+    // Unclaimed tournament room
+    return { mySeat: 'spectator', isTwoDevicePvp: false };
   }
 
   if (userId && row.p1_user_id === userId) return { mySeat: 1, isTwoDevicePvp: true };
@@ -72,6 +100,7 @@ export async function GET(
 
     const room = JSON.parse(row.data_json) as MatchRoom;
     const { mySeat, isTwoDevicePvp } = resolveSeat(row, session?.sub || null);
+    const isTournamentAdmin = await checkIsTournamentAdmin(env, session);
 
     return NextResponse.json({
       found: true,
@@ -88,9 +117,13 @@ export async function GET(
       p2Username: row.p2_username,
       mySeat,
       isTwoDevicePvp,
-      canJoinSeat2: Boolean(
-        session && row.p1_user_id && !row.p2_user_id && row.p1_user_id !== session.sub
+      isTournamentAdmin,
+      canJoinSeat1: Boolean(session && !row.p1_user_id && row.p2_user_id !== session.sub),
+      canJoinSeat2: Boolean(session && !row.p2_user_id && row.p1_user_id !== session.sub),
+      canKickSeat2: Boolean(
+        session && row.p2_user_id && (row.p1_user_id === session.sub || isTournamentAdmin)
       ),
+      canKickSeat1: Boolean(session && row.p1_user_id && isTournamentAdmin),
     });
   } catch (err) {
     console.error('[api/matches GET]', err);
@@ -116,10 +149,85 @@ export async function POST(
   try {
     const body = await req.json();
     const now = new Date().toISOString();
+    const isTournamentAdmin = await checkIsTournamentAdmin(env, session);
 
     const existing = await env.DB.prepare('SELECT * FROM match_rooms WHERE room_code = ? LIMIT 1')
       .bind(roomCode)
       .first<MatchRoomDbRow>();
+
+    // Action: Tournament Admin pre-creates an open tournament room (both seats open for assigned players)
+    if (body.action === 'tournament_create') {
+      if (!isTournamentAdmin) {
+        return NextResponse.json(
+          { error: 'Only Tournament Admins or Site Admins can pre-create tournament rooms.' },
+          { status: 403 }
+        );
+      }
+      const room = body.room as MatchRoom | undefined;
+      if (!room) {
+        return NextResponse.json({ error: 'Match room payload required.' }, { status: 400 });
+      }
+      if (existing) {
+        return NextResponse.json({ ok: true, room: JSON.parse(existing.data_json), version: existing.version });
+      }
+      const initialRoom: MatchRoom = {
+        ...room,
+        roomCode,
+        syncVersion: 1,
+        updatedAt: now,
+      };
+      await env.DB.prepare(
+        'INSERT INTO match_rooms (room_code, p1_user_id, p2_user_id, p1_username, p2_username, version, data_json, created_at, updated_at) VALUES (?, NULL, NULL, NULL, NULL, 1, ?, ?, ?)'
+      )
+        .bind(roomCode, JSON.stringify(initialRoom), now, now)
+        .run();
+      return NextResponse.json({ ok: true, room: initialRoom, version: 1 });
+    }
+
+    // Action: Claim Seat 1 (for tournament rooms or after Seat 1 was cleared by a TO)
+    if (body.action === 'join_seat_1') {
+      if (!existing) {
+        return NextResponse.json({ error: 'Match room not found.' }, { status: 404 });
+      }
+      if (existing.p2_user_id === session.sub) {
+        return NextResponse.json({ error: 'You are already in Seat 2.' }, { status: 400 });
+      }
+      if (existing.p1_user_id && existing.p1_user_id !== session.sub) {
+        return NextResponse.json({ error: 'Seat 1 is already claimed.' }, { status: 409 });
+      }
+      const prevRoom = JSON.parse(existing.data_json) as MatchRoom;
+      const updatedRoom: MatchRoom = {
+        ...prevRoom,
+        p1UserId: session.sub,
+        p1Name: session.username || prevRoom.p1Name,
+        syncVersion: existing.version + 1,
+        updatedAt: now,
+        logs: [
+          ...(prevRoom.logs || []),
+          {
+            id: `log_join1_${Date.now()}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            round: prevRoom.roundNumber || 1,
+            player: 1,
+            title: 'Player 1 Joined Table',
+            description: `@${session.username} claimed Seat 1.`,
+            category: 'setup',
+          },
+        ],
+      };
+      await env.DB.prepare(
+        'UPDATE match_rooms SET p1_user_id = ?, p1_username = ?, version = version + 1, data_json = ?, updated_at = ? WHERE room_code = ?'
+      )
+        .bind(session.sub, session.username, JSON.stringify(updatedRoom), now, roomCode)
+        .run();
+      return NextResponse.json({
+        ok: true,
+        room: updatedRoom,
+        version: existing.version + 1,
+        mySeat: existing.p2_user_id ? 1 : 'single_device',
+        isTwoDevicePvp: Boolean(existing.p2_user_id),
+      });
+    }
 
     // Action: Join Seat 2 in an existing room
     if (body.action === 'join_seat_2') {
@@ -144,7 +252,7 @@ export async function POST(
         logs: [
           ...(prevRoom.logs || []),
           {
-            id: `log_join_${Date.now()}`,
+            id: `log_join2_${Date.now()}`,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             round: prevRoom.roundNumber || 1,
             player: 2,
@@ -166,11 +274,110 @@ export async function POST(
         room: updatedRoom,
         version: existing.version + 1,
         mySeat: 2,
-        isTwoDevicePvp: true,
+        isTwoDevicePvp: Boolean(existing.p1_user_id),
       });
     }
 
-    // Create or initialize room (Seat 1)
+    // Action: Host (Seat 1) or Tournament Admin removes Player 2 (e.g. wrong room code)
+    if (body.action === 'kick_seat_2') {
+      if (!existing) {
+        return NextResponse.json({ error: 'Match room not found.' }, { status: 404 });
+      }
+      const isHost = existing.p1_user_id === session.sub;
+      if (!isHost && !isTournamentAdmin) {
+        return NextResponse.json(
+          { error: 'Only the table host or a Tournament Admin can remove Player 2.' },
+          { status: 403 }
+        );
+      }
+
+      const prevRoom = JSON.parse(existing.data_json) as MatchRoom;
+      const removedName = existing.p2_username || prevRoom.p2Name || 'Player 2';
+      const updatedRoom: MatchRoom = {
+        ...prevRoom,
+        p2UserId: undefined,
+        p2Name: 'Waiting for Opponent...',
+        pendingAction: null,
+        syncVersion: existing.version + 1,
+        updatedAt: now,
+        logs: [
+          ...(prevRoom.logs || []),
+          {
+            id: `log_kick2_${Date.now()}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            round: prevRoom.roundNumber || 1,
+            player: 1,
+            title: 'Seat 2 Cleared',
+            description: `${isHost ? 'Host' : 'Tournament Admin'} @${session.username} removed @${removedName} from Seat 2. Seat 2 is now open.`,
+            category: 'setup',
+          },
+        ],
+      };
+
+      await env.DB.prepare(
+        'UPDATE match_rooms SET p2_user_id = NULL, p2_username = NULL, version = version + 1, data_json = ?, updated_at = ? WHERE room_code = ?'
+      )
+        .bind(JSON.stringify(updatedRoom), now, roomCode)
+        .run();
+
+      return NextResponse.json({
+        ok: true,
+        room: updatedRoom,
+        version: existing.version + 1,
+        mySeat: isHost ? 'single_device' : 'spectator',
+        isTwoDevicePvp: false,
+      });
+    }
+
+    // Action: Tournament Admin removes Player 1
+    if (body.action === 'kick_seat_1') {
+      if (!existing) {
+        return NextResponse.json({ error: 'Match room not found.' }, { status: 404 });
+      }
+      if (!isTournamentAdmin) {
+        return NextResponse.json(
+          { error: 'Only a Tournament Admin can remove Player 1.' },
+          { status: 403 }
+        );
+      }
+      const prevRoom = JSON.parse(existing.data_json) as MatchRoom;
+      const removedName = existing.p1_username || prevRoom.p1Name || 'Player 1';
+      const updatedRoom: MatchRoom = {
+        ...prevRoom,
+        p1UserId: undefined,
+        p1Name: 'Waiting for Player 1...',
+        pendingAction: null,
+        syncVersion: existing.version + 1,
+        updatedAt: now,
+        logs: [
+          ...(prevRoom.logs || []),
+          {
+            id: `log_kick1_${Date.now()}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            round: prevRoom.roundNumber || 1,
+            player: 1,
+            title: 'Seat 1 Cleared (Admin)',
+            description: `Tournament Admin @${session.username} removed @${removedName} from Seat 1. Seat 1 is now open.`,
+            category: 'setup',
+          },
+        ],
+      };
+
+      await env.DB.prepare(
+        'UPDATE match_rooms SET p1_user_id = NULL, p1_username = NULL, version = version + 1, data_json = ?, updated_at = ? WHERE room_code = ?'
+      )
+        .bind(JSON.stringify(updatedRoom), now, roomCode)
+        .run();
+
+      return NextResponse.json({
+        ok: true,
+        room: updatedRoom,
+        version: existing.version + 1,
+        isTwoDevicePvp: false,
+      });
+    }
+
+    // Default: Create or initialize room (Host takes Seat 1)
     const room = body.room as MatchRoom | undefined;
     if (!room) {
       return NextResponse.json({ error: 'Match payload required.' }, { status: 400 });
@@ -192,7 +399,7 @@ export async function POST(
       ...room,
       roomCode,
       p1UserId: session.sub,
-      p1Name: room.p1Name === 'Player 1' ? session.username : room.p1Name,
+      p1Name: session.username || room.p1Name,
       syncVersion: 1,
       updatedAt: now,
     };
@@ -234,7 +441,9 @@ export async function PUT(
   try {
     const body = await req.json();
     const incomingRoom = body.room as MatchRoom | undefined;
-    const editScope = (body.editScope as 'manual' | 'combat' | 'action_approval' | 'self_concede') || 'manual';
+    const editScope =
+      (body.editScope as 'manual' | 'combat' | 'action_approval' | 'self_concede' | 'admin_override') ||
+      'manual';
 
     if (!incomingRoom) {
       return NextResponse.json({ error: 'Match room payload required.' }, { status: 400 });
@@ -245,13 +454,14 @@ export async function PUT(
       .first<MatchRoomDbRow>();
 
     const now = new Date().toISOString();
+    const isTournamentAdmin = await checkIsTournamentAdmin(env, session);
 
-    // If room doesn't exist in D1 yet, initialize it for Seat 1
     if (!existing) {
       const created: MatchRoom = {
         ...incomingRoom,
         roomCode,
         p1UserId: session.sub,
+        p1Name: session.username || incomingRoom.p1Name,
         syncVersion: 1,
         updatedAt: now,
       };
@@ -266,9 +476,10 @@ export async function PUT(
     const prevRoom = JSON.parse(existing.data_json) as MatchRoom;
     const { mySeat, isTwoDevicePvp } = resolveSeat(existing, session.sub);
 
-    if (mySeat === 'spectator') {
+    // Spectators cannot write unless they are a Tournament Admin administering the table
+    if (mySeat === 'spectator' && !isTournamentAdmin) {
       return NextResponse.json(
-        { error: 'Spectators cannot modify an active match. Claim Seat 2 to play.' },
+        { error: 'Spectators cannot modify an active match. Claim an open seat to play.' },
         { status: 403 }
       );
     }
@@ -281,21 +492,20 @@ export async function PUT(
       updatedAt: now,
     };
 
+    const bypassAsAdmin = isTournamentAdmin && editScope === 'admin_override';
+
     // =========================================================================
-    // ANTI-CHEAT ENFORCEMENT FOR 2-DEVICE PvP MATCHES
+    // ANTI-CHEAT ENFORCEMENT FOR 2-DEVICE PvP MATCHES (Bypassed only by TO Admin)
     // =========================================================================
-    if (isTwoDevicePvp && (mySeat === 1 || mySeat === 2)) {
+    if (isTwoDevicePvp && !bypassAsAdmin && (mySeat === 1 || mySeat === 2)) {
       const seatNum: PlayerIndex = mySeat;
 
-      // 1. Protect opponent's private resources, tactical hand, and manual unit edits
       if (prevRoom.starcraftState && sanitizedRoom.starcraftState) {
         if (seatNum === 1) {
-          // Seat 1 cannot modify Seat 2's private minerals, vespene, or hand
           sanitizedRoom.starcraftState.p2Minerals = prevRoom.starcraftState.p2Minerals;
           sanitizedRoom.starcraftState.p2Vespene = prevRoom.starcraftState.p2Vespene;
           sanitizedRoom.starcraftState.p2Hand = prevRoom.starcraftState.p2Hand;
 
-          // Outside of combat resolution, Seat 1 cannot directly alter Seat 2's unit model counts / HP
           if (
             editScope === 'manual' &&
             unitsChanged(prevRoom.starcraftState.p2Units, sanitizedRoom.starcraftState.p2Units)
@@ -310,7 +520,6 @@ export async function PUT(
             );
           }
         } else {
-          // Seat 2 cannot modify Seat 1's private minerals, vespene, or hand
           sanitizedRoom.starcraftState.p1Minerals = prevRoom.starcraftState.p1Minerals;
           sanitizedRoom.starcraftState.p1Vespene = prevRoom.starcraftState.p1Vespene;
           sanitizedRoom.starcraftState.p1Hand = prevRoom.starcraftState.p1Hand;
@@ -365,7 +574,6 @@ export async function PUT(
         }
       }
 
-      // 2. Dual-Player Confirmation for Ending / Cancelling a Live PvP Match
       const tryingToEnd =
         prevRoom.status !== 'completed' &&
         (sanitizedRoom.status === 'completed' || sanitizedRoom.status === 'abandoned');
@@ -387,7 +595,6 @@ export async function PUT(
             { status: 409 }
           );
         }
-        // Clear pendingAction once approved by the opponent
         sanitizedRoom.pendingAction = null;
       }
     }
@@ -407,6 +614,7 @@ export async function PUT(
       version: nextVersion,
       mySeat,
       isTwoDevicePvp,
+      isTournamentAdmin,
     });
   } catch (err) {
     console.error('[api/matches PUT]', err);

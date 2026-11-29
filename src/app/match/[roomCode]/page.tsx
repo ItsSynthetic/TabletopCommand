@@ -64,10 +64,27 @@ export default function MatchRoomPage() {
   const [selectedUnitForContext, setSelectedUnitForContext] = useState<string>('');
   const [mySeat, setMySeat] = useState<1 | 2 | 'spectator' | 'single_device'>('single_device');
   const [isTwoDevicePvp, setIsTwoDevicePvp] = useState(false);
+  const [isTournamentAdmin, setIsTournamentAdmin] = useState(false);
+  const [canJoinSeat1, setCanJoinSeat1] = useState(false);
   const [canJoinSeat2, setCanJoinSeat2] = useState(false);
+  const [canKickSeat1, setCanKickSeat1] = useState(false);
+  const [canKickSeat2, setCanKickSeat2] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const latestVersionRef = React.useRef<number>(0);
+
+  const applySyncMeta = (data: any) => {
+    setMySeat(data.mySeat || 'single_device');
+    setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
+    setIsTournamentAdmin(Boolean(data.isTournamentAdmin));
+    setCanJoinSeat1(Boolean(data.canJoinSeat1));
+    setCanJoinSeat2(Boolean(data.canJoinSeat2));
+    setCanKickSeat1(Boolean(data.canKickSeat1));
+    setCanKickSeat2(Boolean(data.canKickSeat2));
+    if (data.isTwoDevicePvp && (data.mySeat === 1 || data.mySeat === 2)) {
+      setActiveViewer(data.mySeat);
+    }
+  };
 
   const isPublicDemoRoom = ['ZERG-89', 'DEMO-SC', 'WAAAGH-42', 'DEMO-40K'].includes(
     roomCode.toUpperCase()
@@ -98,12 +115,7 @@ export default function MatchRoomPage() {
           latestVersionRef.current = data.version || 1;
           setMatch(data.room);
           saveMatch(data.room);
-          setMySeat(data.mySeat || 'single_device');
-          setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
-          setCanJoinSeat2(Boolean(data.canJoinSeat2));
-          if (data.isTwoDevicePvp && (data.mySeat === 1 || data.mySeat === 2)) {
-            setActiveViewer(data.mySeat);
-          }
+          applySyncMeta(data);
         } else if (loadedLocal) {
           // Register local room on Cloudflare D1 so opponent can join via room code
           const createRes = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
@@ -138,12 +150,7 @@ export default function MatchRoomPage() {
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data?.found || !data.room) return;
-          setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
-          setMySeat(data.mySeat || 'single_device');
-          setCanJoinSeat2(Boolean(data.canJoinSeat2));
-          if (data.isTwoDevicePvp && (data.mySeat === 1 || data.mySeat === 2)) {
-            setActiveViewer(data.mySeat);
-          }
+          applySyncMeta(data);
           if ((data.version || 0) > latestVersionRef.current) {
             latestVersionRef.current = data.version;
             setMatch(data.room);
@@ -242,17 +249,17 @@ export default function MatchRoomPage() {
     }
   };
 
-  const handleJoinSeat2 = async () => {
+  const handleJoinSeat = async (seat: 1 | 2) => {
     try {
       const res = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ action: 'join_seat_2' }),
+        body: JSON.stringify({ action: seat === 1 ? 'join_seat_1' : 'join_seat_2' }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setSyncNotice(data.error || 'Could not join Seat 2.');
+        setSyncNotice(data.error || `Could not join Seat ${seat}.`);
         setTimeout(() => setSyncNotice(null), 4000);
         return;
       }
@@ -260,15 +267,45 @@ export default function MatchRoomPage() {
         latestVersionRef.current = data.version || latestVersionRef.current + 1;
         setMatch(data.room);
         saveMatch(data.room);
-        setMySeat(2);
-        setActiveViewer(2);
-        setIsTwoDevicePvp(true);
-        setCanJoinSeat2(false);
-        setSyncNotice('Joined Seat 2! Live 2-device sync & anti-cheat locks are now active.');
+        setMySeat(seat);
+        setActiveViewer(seat);
+        setIsTwoDevicePvp(Boolean(data.isTwoDevicePvp));
+        if (seat === 1) setCanJoinSeat1(false);
+        if (seat === 2) setCanJoinSeat2(false);
+        setSyncNotice(`Joined Seat ${seat}! Live sync is active.`);
         setTimeout(() => setSyncNotice(null), 4000);
       }
     } catch {
-      setSyncNotice('Network error while joining Seat 2.');
+      setSyncNotice(`Network error while joining Seat ${seat}.`);
+    }
+  };
+
+  const handleKickSeat = async (seat: 1 | 2) => {
+    try {
+      const res = await fetch(`/api/matches/${encodeURIComponent(roomCode)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: seat === 1 ? 'kick_seat_1' : 'kick_seat_2' }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setSyncNotice(data.error || `Could not remove Player ${seat}.`);
+        setTimeout(() => setSyncNotice(null), 4000);
+        return;
+      }
+      if (data.room) {
+        latestVersionRef.current = data.version || latestVersionRef.current + 1;
+        setMatch(data.room);
+        saveMatch(data.room);
+        setIsTwoDevicePvp(false);
+        if (seat === 1) setCanKickSeat1(false);
+        if (seat === 2) setCanKickSeat2(false);
+        setSyncNotice(`Removed Player ${seat}. Seat ${seat} is now open for the right player to join.`);
+        setTimeout(() => setSyncNotice(null), 4500);
+      }
+    } catch {
+      setSyncNotice(`Network error while removing Player ${seat}.`);
     }
   };
 
@@ -695,41 +732,39 @@ export default function MatchRoomPage() {
         </div>
       )}
 
-      {/* Live 2-Device PvP Sync & Anti-Cheat Status Bar */}
+      {/* Live 2-Device Table Lobby, Seat Controls & Tournament Admin Bar */}
       {!isPublicDemoRoom && (
-        <div className="tabletop-card rounded-md px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center space-x-1.5 font-mono text-[11px] font-bold uppercase text-emerald-400">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{isTwoDevicePvp ? '2-Device Live PvP' : 'Cloud Live Room'}</span>
-            </span>
-            <span className="font-mono text-[11px] text-slate-400">
-              Room: <strong className="text-white">{match.roomCode}</strong>
-            </span>
-            {isTwoDevicePvp ? (
-              <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-[#1b222c] border border-[#d99b26]/40 font-mono text-[10px] text-[#d99b26]">
-                <Lock className="h-3 w-3" />
-                <span>
-                  Anti-Cheat Active · You control Seat {mySeat === 1 || mySeat === 2 ? mySeat : 'Spectator'}
+        <div className="tabletop-card rounded-md p-3.5 space-y-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="inline-flex items-center space-x-1.5 font-mono text-[11px] font-bold uppercase text-emerald-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{isTwoDevicePvp ? '2-Device Live PvP' : 'Live Table Lobby'}</span>
+              </span>
+              <span className="font-mono text-[11px] text-slate-300 bg-[#101418] px-2 py-0.5 rounded-sm border border-[#2b3440]">
+                Code: <strong className="text-[#d99b26]">{match.roomCode}</strong>
+              </span>
+              {match.tournamentName && (
+                <span className="px-2 py-0.5 rounded-sm bg-amber-950/60 border border-amber-500/40 font-mono text-[10px] font-bold text-amber-300 uppercase">
+                  Tournament · {match.tournamentName}
+                  {match.tournamentTableNumber ? ` · Table ${match.tournamentTableNumber}` : ''}
                 </span>
-              </span>
-            ) : (
-              <span className="font-mono text-[11px] text-slate-400">
-                Single-device mode · Share room code so P2 can join on their phone
-              </span>
-            )}
-          </div>
+              )}
+              {isTournamentAdmin && (
+                <span className="px-2 py-0.5 rounded-sm bg-emerald-950/60 border border-emerald-500/40 font-mono text-[10px] font-bold text-emerald-300 uppercase">
+                  TO Admin Access
+                </span>
+              )}
+              {isTwoDevicePvp && (
+                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-sm bg-[#1b222c] border border-[#d99b26]/40 font-mono text-[10px] text-[#d99b26]">
+                  <Lock className="h-3 w-3" />
+                  <span>
+                    Anti-Cheat Active · Seat {mySeat === 1 || mySeat === 2 ? mySeat : 'Admin/Viewer'}
+                  </span>
+                </span>
+              )}
+            </div>
 
-          <div className="flex items-center space-x-2">
-            {canJoinSeat2 && (
-              <button
-                onClick={handleJoinSeat2}
-                className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-[11px] font-black uppercase"
-              >
-                <Users className="h-3.5 w-3.5" />
-                <span>Claim Seat 2 &amp; Join PvP</span>
-              </button>
-            )}
             <button
               onClick={handleCopyInviteLink}
               className="flex items-center space-x-1.5 px-2.5 py-1 rounded-sm bg-[#1b222c] hover:bg-[#242d3a] border border-[#323d4b] font-mono text-[11px] text-slate-200"
@@ -737,6 +772,68 @@ export default function MatchRoomPage() {
               <Copy className="h-3 w-3 text-[#d99b26]" />
               <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
             </button>
+          </div>
+
+          {/* Seat 1 & Seat 2 Roster + Host/Admin Remove Controls */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-[#242c36]">
+            {/* Seat 1 */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-[#11151b] border border-[#2b3440]">
+              <div className="min-w-0">
+                <span className="font-mono text-[10px] uppercase text-cyan-400 block">
+                  Seat 1 (Host)
+                </span>
+                <span className="font-bold text-white truncate block">{match.p1Name}</span>
+              </div>
+              <div className="flex items-center space-x-1.5 shrink-0">
+                {canJoinSeat1 && (
+                  <button
+                    onClick={() => handleJoinSeat(1)}
+                    className="px-2.5 py-1 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-[10px] font-black uppercase"
+                  >
+                    Claim Seat 1
+                  </button>
+                )}
+                {canKickSeat1 && (
+                  <button
+                    onClick={() => handleKickSeat(1)}
+                    title="Tournament Admin: Remove Player 1 from this table"
+                    className="px-2 py-1 rounded-sm bg-[#241216] hover:bg-[#381920] text-rose-300 border border-rose-500/40 font-mono text-[10px] font-bold uppercase"
+                  >
+                    Remove P1
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Seat 2 */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-sm bg-[#11151b] border border-[#2b3440]">
+              <div className="min-w-0">
+                <span className="font-mono text-[10px] uppercase text-purple-400 block">
+                  Seat 2 (Opponent)
+                </span>
+                <span className="font-bold text-white truncate block">{match.p2Name}</span>
+              </div>
+              <div className="flex items-center space-x-1.5 shrink-0">
+                {canJoinSeat2 && (
+                  <button
+                    onClick={() => handleJoinSeat(2)}
+                    className="flex items-center space-x-1 px-2.5 py-1 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-[10px] font-black uppercase"
+                  >
+                    <Users className="h-3 w-3" />
+                    <span>Claim Seat 2</span>
+                  </button>
+                )}
+                {canKickSeat2 && (
+                  <button
+                    onClick={() => handleKickSeat(2)}
+                    title="Remove Player 2 if someone joined with the wrong room code"
+                    className="px-2 py-1 rounded-sm bg-[#241216] hover:bg-[#381920] text-rose-300 border border-rose-500/40 font-mono text-[10px] font-bold uppercase"
+                  >
+                    Remove P2
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

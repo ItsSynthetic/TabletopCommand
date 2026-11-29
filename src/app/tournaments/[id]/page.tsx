@@ -3,9 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Tournament, TournamentPairing } from '@/lib/types';
+import { Tournament, TournamentPairing, MatchRoom } from '@/lib/types';
 import { getSavedTournaments, saveTournaments, getCurrentUser } from '@/lib/storage';
 import { generateSwissPairings, calculateOWP } from '@/lib/swissEngine';
+import { createInitialStarCraftState } from '@/lib/starcraftEngine';
+import { createInitialW40kState } from '@/lib/w40kEngine';
+import { SAMPLE_W40K_ARMIES } from '@/lib/seedData';
 import { SwissPairingsView } from '@/components/tournaments/SwissPairingsView';
 import { StandingsTable } from '@/components/tournaments/StandingsTable';
 import { LiveEventWall } from '@/components/tournaments/LiveEventWall';
@@ -98,24 +101,103 @@ export default function TournamentDetailPage() {
     saveTournaments(all);
   };
 
-  // Generate Next Round Swiss Pairings
-  const handleNextRound = () => {
+  // Helper: auto-create live D1 match rooms for every non-bye pairing in a round
+  const provisionRoundRooms = async (
+    targetTournament: Tournament,
+    roundPairings: TournamentPairing[]
+  ): Promise<TournamentPairing[]> => {
+    const shortTag = targetTournament.id.replace(/[^A-Za-z0-9]/g, '').slice(-3).toUpperCase() || 'TRN';
+    const updatedPairings: TournamentPairing[] = [];
+
+    for (const p of roundPairings) {
+      if (p.isBye || !p.player2) {
+        updatedPairings.push(p);
+        continue;
+      }
+
+      const code =
+        p.matchRoomCode ||
+        `${shortTag}-R${p.round}-T${String(p.tableNumber).padStart(2, '0')}`;
+
+      const is40k = targetTournament.gameSystem === 'w40k_11e';
+      const now = new Date().toISOString();
+      const newRoom: MatchRoom = {
+        id: `match_${code}_${Date.now()}`,
+        roomCode: code,
+        gameSystem: targetTournament.gameSystem,
+        status: 'in_progress',
+        tournamentId: targetTournament.id,
+        tournamentName: targetTournament.name,
+        tournamentTableNumber: p.tableNumber,
+        depthModeP1: 'guided',
+        depthModeP2: 'guided',
+        p1Name: p.player1.name,
+        p2Name: p.player2.name,
+        p1Faction: p.player1.faction,
+        p2Faction: p.player2.faction,
+        elapsedSeconds: 0,
+        timerRunning: false,
+        p1TimerSeconds: 3600,
+        p2TimerSeconds: 3600,
+        timerActive: false,
+        currentTurnTimerActivePlayer: 1,
+        roundNumber: 1,
+        maxRounds: 5,
+        w40kState: is40k
+          ? createInitialW40kState(SAMPLE_W40K_ARMIES[0].units, SAMPLE_W40K_ARMIES[1].units)
+          : undefined,
+        starcraftState: !is40k
+          ? createInitialStarCraftState([], [], targetTournament.pointsCap || 1000, false)
+          : undefined,
+        logs: [
+          {
+            id: `log_tr_${Date.now()}_${p.tableNumber}`,
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            round: 1,
+            player: 1,
+            title: `Tournament Table ${p.tableNumber} Created`,
+            description: `Auto-created for ${targetTournament.name} (Round ${p.round}): ${p.player1.name} vs ${p.player2.name}. Both players can claim Seat 1 and Seat 2.`,
+            category: 'setup',
+          },
+        ],
+        sharedRefereeChat: [],
+        verified: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      fetch(`/api/matches/${encodeURIComponent(code)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'tournament_create', room: newRoom }),
+      }).catch(() => {});
+
+      updatedPairings.push({ ...p, matchRoomCode: code });
+    }
+
+    return updatedPairings;
+  };
+
+  // Generate Next Round Swiss Pairings & Auto-Create Live Match Rooms for each table
+  const handleNextRound = async () => {
     if (tournament.currentRound >= tournament.roundsCount) {
       alert('Tournament has reached its final round!');
       return;
     }
 
     const nextRoundNumber = tournament.currentRound + 1;
-    const newPairings = generateSwissPairings(
+    const rawPairings = generateSwissPairings(
       nextRoundNumber,
       tournament.participants,
       tournament.pairings
     );
+    const provisionedPairings = await provisionRoundRooms(tournament, rawPairings);
 
     const next: Tournament = {
       ...tournament,
       currentRound: nextRoundNumber,
-      pairings: [...tournament.pairings, ...newPairings],
+      pairings: [...tournament.pairings, ...provisionedPairings],
     };
 
     setTournament(next);
@@ -211,6 +293,7 @@ export default function TournamentDetailPage() {
           <SwissPairingsView
             pairings={currentRoundPairings}
             gameSystem={tournament.gameSystem}
+            isTournamentAdmin={canViewRealNames}
             onUpdateScore={handleUpdatePairingScore}
           />
         </div>

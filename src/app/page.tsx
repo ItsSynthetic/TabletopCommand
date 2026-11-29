@@ -97,7 +97,8 @@ export default function HomePage() {
     const p2Custom = savedArmies.find((a) => a.id === p2SavedArmyId);
 
     const p1ScArmy = SAMPLE_STARCRAFT_ARMIES.find((a) => a.faction === p1Faction) || SAMPLE_STARCRAFT_ARMIES[0];
-    const p2ScArmy = SAMPLE_STARCRAFT_ARMIES.find((a) => a.faction === p2Faction) || SAMPLE_STARCRAFT_ARMIES[2];
+    const currentUser = getCurrentUser();
+    const hostName = currentUser?.username || currentUser?.displayName || 'Player 1';
 
     const cloneUnits = (units: StarCraftUnit[], prefix: string): StarCraftUnit[] =>
       units.map((u, idx) => ({
@@ -109,29 +110,24 @@ export default function HomePage() {
         currentShieldsOnActiveModel: u.shieldsPerModel,
       }));
 
-    const initialP1Units: StarCraftUnit[] = p1Custom?.scUnits
-      ? cloneUnits(p1Custom.scUnits, 'p1')
-      : depthMode === 'guided'
-      ? []
-      : cloneUnits(p1ScArmy.units, 'p1');
+    const initialP1Units: StarCraftUnit[] =
+      depthMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[0].units, 'p1');
 
-    const initialP2Units: StarCraftUnit[] = p2Custom?.scUnits
-      ? cloneUnits(p2Custom.scUnits, 'p2')
-      : depthMode === 'guided'
-      ? []
-      : cloneUnits(p2ScArmy.units, 'p2');
+    const initialP2Units: StarCraftUnit[] =
+      depthMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[2].units, 'p2');
 
     const newRoom: MatchRoom = {
       id: `match_${Date.now()}`,
       roomCode: code,
       gameSystem: selectedSystem,
       status: 'in_progress',
+      p1UserId: currentUser?.id,
       depthModeP1: depthMode,
       depthModeP2: depthMode,
-      p1Name: p1Name.trim() || 'Player 1',
-      p2Name: p2Name.trim() || 'Player 2',
-      p1Faction: is40k ? 'Adeptus Astartes' : p1Custom ? p1Custom.faction : p1ScArmy.faction,
-      p2Faction: is40k ? 'Necrons' : p2Custom ? p2Custom.faction : p2ScArmy.faction,
+      p1Name: hostName,
+      p2Name: 'Waiting for Opponent...',
+      p1Faction: is40k ? 'Adeptus Astartes' : 'Terran',
+      p2Faction: is40k ? 'Necrons' : 'Zerg',
       elapsedSeconds: 0,
       timerRunning: true,
       p1TimerSeconds: 3600,
@@ -147,7 +143,7 @@ export default function HomePage() {
         ? createInitialStarCraftState(
             initialP1Units,
             initialP2Units,
-            Math.max(p1Custom?.cap || 1000, p2Custom?.cap || 1000),
+            1000,
             depthMode !== 'guided'
           )
         : undefined,
@@ -157,9 +153,9 @@ export default function HomePage() {
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           round: 1,
           player: 1,
-          title: 'Match Initialized',
-          description: `Room ${code} created for ${is40k ? 'Warhammer 40k 11th Ed' : 'StarCraft: TMG'}.`,
-          category: 'phase',
+          title: 'Table Created',
+          description: `@${hostName} opened Room ${code}. Waiting for opponent to join Seat 2; map, factions & armies will be configured inside the table.`,
+          category: 'setup',
         },
       ],
       sharedRefereeChat: [],
@@ -404,155 +400,46 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* 3. Player Names and Factions */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 rounded-2xl bg-tactical-900 border border-tactical-800 space-y-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Player 1 Name</label>
-                  <input
-                    type="text"
-                    value={p1Name}
-                    onChange={(e) => setP1Name(e.target.value)}
-                    className="w-full rounded-xl border border-tactical-700 bg-tactical-950 px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
-                  />
-                </div>
-                {selectedSystem === 'starcraft_tmg' ? (
-                  <div className="space-y-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Player 1 Faction</label>
-                      <select
-                        value={p1Faction}
-                        onChange={(e) => {
-                          setP1Faction(e.target.value);
-                          setP1SavedArmyId('');
-                        }}
-                        className="w-full rounded-sm border border-tactical-700 bg-tactical-950 px-3 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none font-semibold"
-                      >
-                        <option value="Protoss">Protoss (Shields & Psionics)</option>
-                        <option value="Terran">Terran (Range & Ballistics)</option>
-                        <option value="Zerg">Zerg (Swarm & Regeneration)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="flex items-center space-x-1 text-[11px] font-medium text-cyan-300">
-                          <Layers className="h-3 w-3" />
-                          <span>Saved Army Build (Optional)</span>
-                        </label>
-                        <Link href="/armies" className="text-[10px] text-slate-400 hover:text-cyan-300 underline">
-                          Manage Builds
-                        </Link>
-                      </div>
-                      <select
-                        value={p1SavedArmyId}
-                        onChange={(e) => {
-                          const id = e.target.value;
-                          setP1SavedArmyId(id);
-                          const chosen = savedArmies.find((a) => a.id === id);
-                          if (chosen) setP1Faction(chosen.faction);
-                        }}
-                        className="w-full rounded-sm border border-cyan-500/30 bg-[#07151f] px-3 py-2 text-xs text-cyan-200 focus:border-cyan-400 focus:outline-none"
-                      >
-                        <option value="">Manual Setup in Pre-Game Wizard</option>
-                        {savedArmies.map((army) => {
-                          const totalM = (army.scUnits || []).reduce((sum, u) => sum + u.mineralCost, 0);
-                          return (
-                            <option key={army.id} value={army.id}>
-                              {army.name} — {army.faction} ({totalM}/{army.cap}M • {(army.scUnits || []).length} squads)
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">Player 1 Faction</label>
-                    <span className="text-xs font-bold text-amber-400 block pt-1">Adeptus Astartes (Space Marines)</span>
-                  </div>
-                )}
+            {/* 3. Streamlined Table Setup Flow Note */}
+            <div className="rounded-sm bg-[#12171e] border border-[#2b3440] p-4 space-y-2.5 text-xs text-slate-300">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#d99b26]">
+                  Fast Table Setup (No Pre-Form Required)
+                </span>
+                <Link href="/armies" className="font-mono text-[10px] text-slate-400 hover:text-[#d99b26] underline">
+                  Manage Saved Armies →
+                </Link>
               </div>
-
-              <div className="p-3 rounded-2xl bg-tactical-900 border border-tactical-800 space-y-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">Player 2 Name</label>
-                  <input
-                    type="text"
-                    value={p2Name}
-                    onChange={(e) => setP2Name(e.target.value)}
-                    className="w-full rounded-xl border border-tactical-700 bg-tactical-950 px-3.5 py-2 text-xs text-white focus:border-amber-500 focus:outline-none"
-                  />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
+                  <strong className="text-white block">1. Create Table</strong>
+                  <span className="text-slate-400">
+                    Your account joins Seat 1 automatically with a shareable Room Code.
+                  </span>
                 </div>
-                {selectedSystem === 'starcraft_tmg' ? (
-                  <div className="space-y-2">
-                    <div>
-                      <label className="block text-[11px] font-medium text-slate-400 mb-1">Player 2 Faction</label>
-                      <select
-                        value={p2Faction}
-                        onChange={(e) => {
-                          setP2Faction(e.target.value);
-                          setP2SavedArmyId('');
-                        }}
-                        className="w-full rounded-sm border border-tactical-700 bg-tactical-950 px-3 py-2 text-xs text-white focus:border-purple-500 focus:outline-none font-semibold"
-                      >
-                        <option value="Zerg">Zerg (Swarm & Regeneration)</option>
-                        <option value="Protoss">Protoss (Shields & Psionics)</option>
-                        <option value="Terran">Terran (Range & Ballistics)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="flex items-center space-x-1 text-[11px] font-medium text-purple-300 mb-1">
-                        <Layers className="h-3 w-3" />
-                        <span>Saved Army Build (Optional)</span>
-                      </label>
-                      <select
-                        value={p2SavedArmyId}
-                        onChange={(e) => {
-                          const id = e.target.value;
-                          setP2SavedArmyId(id);
-                          const chosen = savedArmies.find((a) => a.id === id);
-                          if (chosen) setP2Faction(chosen.faction);
-                        }}
-                        className="w-full rounded-sm border border-purple-500/30 bg-[#120b1f] px-3 py-2 text-xs text-purple-200 focus:border-purple-400 focus:outline-none"
-                      >
-                        <option value="">Manual Setup in Pre-Game Wizard</option>
-                        {savedArmies.map((army) => {
-                          const totalM = (army.scUnits || []).reduce((sum, u) => sum + u.mineralCost, 0);
-                          return (
-                            <option key={army.id} value={army.id}>
-                              {army.name} — {army.faction} ({totalM}/{army.cap}M • {(army.scUnits || []).length} squads)
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block text-[11px] font-medium text-slate-400 mb-1">Player 2 Faction</label>
-                    <span className="text-xs font-bold text-cyan-400 block pt-1">Necrons (Dynastic Legion)</span>
-                  </div>
-                )}
+                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
+                  <strong className="text-white block">2. Opponent Joins</strong>
+                  <span className="text-slate-400">
+                    Player 2 joins Seat 2 on their phone (or play single-device). Host can remove wrong joins.
+                  </span>
+                </div>
+                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
+                  <strong className="text-white block">3. Map &amp; Armies</strong>
+                  <span className="text-slate-400">
+                    Choose map, terrain guide, factions, and load saved armies inside the table.
+                  </span>
+                </div>
               </div>
             </div>
 
-            {depthMode === 'guided' && (
-              <div className="rounded-sm bg-[#141b22] border border-[#2c3743] border-l-2 border-l-[#d99b26] p-3 text-xs text-slate-200 flex items-center space-x-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#d99b26]" />
-                <span>
-                  <strong>Guided Mode (Recommended for new players):</strong> Walks you through map &amp; army setup, mission objectives, priority roll-off, and step-by-step squad turns.
-                </span>
-              </div>
-            )}
-
             {/* Submit */}
-            <div className="pt-2">
+            <div className="pt-1">
               {isSignedIn ? (
                 <button
                   type="submit"
                   className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
                 >
-                  <span>Start Tabletop Match</span>
+                  <span>Create Table &amp; Get Room Code</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               ) : (

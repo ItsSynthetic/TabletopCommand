@@ -278,6 +278,9 @@ export interface MatchRoom {
   status: MatchStatus;
   p1UserId?: string;
   p2UserId?: string;
+  tournamentId?: string;
+  tournamentName?: string;
+  tournamentTableNumber?: number;
   pendingAction?: PendingMatchAction | null;
   syncVersion?: number;
   depthModeP1: DepthMode;
