@@ -28,6 +28,7 @@ import {
   setActiveMatchRoomCode,
   getCurrentUser,
   getSavedArmies,
+  getSiteSettings,
 } from '@/lib/storage';
 import {
   SAMPLE_W40K_ARMIES,
@@ -36,12 +37,22 @@ import {
 } from '@/lib/seedData';
 import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
-import { ENABLE_W40K_MODE } from '@/lib/constants';
+import {
+  GAME_CHANGED_EVENT,
+  applyGameTheme,
+  getActiveGameSystem,
+  getEnabledGameSystems,
+  getGameSystemDef,
+  setActiveGameSystem,
+} from '@/lib/gameSystems';
 import { WelcomeShowcaseModal } from '@/components/WelcomeShowcaseModal';
+import { GameSystemSwitcher } from '@/components/GameSystemSwitcher';
 
 export default function HomePage() {
   const router = useRouter();
   const [selectedSystem, setSelectedSystem] = useState<GameSystem>('starcraft_tmg');
+  const [enabledGames, setEnabledGames] = useState(() => getEnabledGameSystems(getSiteSettings()));
+  const [recentFilter, setRecentFilter] = useState<'active_game' | 'all'>('all');
   const [depthMode, setDepthMode] = useState<DepthMode>('guided');
   const [p1Name, setP1Name] = useState('Player 1');
   const [p2Name, setP2Name] = useState('Player 2');
@@ -58,25 +69,51 @@ export default function HomePage() {
 
   // Dynamically switch global palette & theme based on selected game system
   useEffect(() => {
-    document.documentElement.dataset.gameTheme =
-      selectedSystem === 'starcraft_tmg' ? 'starcraft' : 'w40k';
+    applyGameTheme(selectedSystem);
   }, [selectedSystem]);
 
   useEffect(() => {
-    const saved = getSavedMatches();
-    setRecentMatches(
-      Object.values(saved).sort(
-        (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
-      )
-    );
-    setActiveMatch(getActiveMatch());
-    const user = getCurrentUser();
-    setIsSignedIn(Boolean(user));
-    if (user?.displayName) {
-      setP1Name(user.displayName);
-    }
-    setSavedArmies(getSavedArmies('starcraft_tmg'));
+    const syncWorkspace = () => {
+      const settings = getSiteSettings();
+      const activeSys = getActiveGameSystem(settings);
+      setEnabledGames(getEnabledGameSystems(settings));
+      setSelectedSystem(activeSys);
+
+      const saved = getSavedMatches();
+      setRecentMatches(
+        Object.values(saved).sort(
+          (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
+        )
+      );
+      setActiveMatch(getActiveMatch());
+      const user = getCurrentUser();
+      setIsSignedIn(Boolean(user));
+      if (user?.displayName) {
+        setP1Name(user.displayName);
+      }
+      setSavedArmies(getSavedArmies(activeSys));
+    };
+
+    syncWorkspace();
+    window.addEventListener(GAME_CHANGED_EVENT, syncWorkspace);
+    window.addEventListener('tabletop-settings-changed', syncWorkspace);
+    return () => {
+      window.removeEventListener(GAME_CHANGED_EVENT, syncWorkspace);
+      window.removeEventListener('tabletop-settings-changed', syncWorkspace);
+    };
   }, []);
+
+  const handleSelectGame = (sys: GameSystem) => {
+    setSelectedSystem(sys);
+    setActiveGameSystem(sys, { syncCloud: true, markPicked: true });
+  };
+
+  const activeGameDef = getGameSystemDef(selectedSystem);
+  const isAmberTheme = activeGameDef.accent === 'amber';
+  const filteredRecentMatches =
+    recentFilter === 'all'
+      ? recentMatches
+      : recentMatches.filter((m) => m.gameSystem === selectedSystem);
 
   // Create and launch new match (requires free account)
   const handleCreateMatch = (e: React.FormEvent) => {
@@ -228,28 +265,44 @@ export default function HomePage() {
         </div>
       )}
 
-      {/* Grounded Tabletop Header Banner */}
-      <div className="tabletop-card-active rounded-md p-5 sm:p-7">
+      {/* Grounded Tabletop Header Banner (Adapts to Active Game System + Quick Switch) */}
+      <div className="tabletop-card-active rounded-md p-5 sm:p-7 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="inline-flex flex-wrap items-center gap-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest mb-2.5 border border-[#3a4654] bg-[#12171d] text-[#d99b26]">
-              <Radio className="h-3.5 w-3.5 text-[#d99b26]" />
-              <span>STARCRAFT: TMG &amp; WARHAMMER 40,000</span>
-              <span className="px-1.5 py-0.5 rounded-sm bg-[#d99b26] text-[#101418] text-[9px] font-black tracking-widest">
-                OPEN BETA
+            <div className="flex flex-wrap items-center gap-2 mb-2.5">
+              <div
+                className={`inline-flex items-center gap-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest border bg-[#12171d] ${
+                  isAmberTheme
+                    ? 'border-[#d99b26]/60 text-[#f0be59]'
+                    : 'border-cyan-500/50 text-[#6ec2e6]'
+                }`}
+              >
+                {selectedSystem === 'w40k_11e' ? (
+                  <Shield className="h-3.5 w-3.5 text-[#d99b26]" />
+                ) : (
+                  <Radio className="h-3.5 w-3.5 text-cyan-400" />
+                )}
+                <span>{activeGameDef.name}</span>
+                <span className="px-1.5 py-0.5 rounded-sm bg-[#d99b26] text-[#101418] text-[9px] font-black tracking-widest">
+                  {activeGameDef.badgeText}
+                </span>
+              </div>
+
+              <span className="text-[11px] font-mono text-slate-400">
+                {activeGameDef.edition}
               </span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#eceae4] leading-tight">
-              Your Tabletop Match Companion
+              Your {activeGameDef.name} Match Companion
             </h1>
 
             <p className="mt-2 text-xs sm:text-sm text-[#9aa3ae] leading-relaxed">
-              Run games turn by turn at the table—track alternating activations, D6 combat rolls, dynamic Supply, objectives, and saved army lists on your phone or laptop.
+              {activeGameDef.description}
             </p>
           </div>
 
-          {/* Quick Demo Launch */}
+          {/* Quick Demo Launch (Tailored to Active Game System) */}
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={() => setShowWelcome(true)}
@@ -260,24 +313,69 @@ export default function HomePage() {
             </button>
 
             <button
-              onClick={() => handleLaunchDemo('starcraft_tmg')}
-              className="flex items-center space-x-2 rounded-sm bg-[#202730] hover:bg-[#28323e] text-[#eceae4] border border-[#3a4654] px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-colors"
+              onClick={() => handleLaunchDemo(selectedSystem)}
+              className={`flex items-center space-x-2 rounded-sm px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border transition-colors ${
+                isAmberTheme
+                  ? 'bg-[#2a2013] hover:bg-[#382a19] text-[#f0be59] border-[#d99b26]/60'
+                  : 'bg-[#122533] hover:bg-[#193345] text-[#eceae4] border-cyan-500/50'
+              }`}
             >
-              <PlayCircle className="h-4 w-4 text-[#d99b26]" />
-              <span>Try Demo Match (ZERG-89)</span>
+              <PlayCircle
+                className={`h-4 w-4 ${isAmberTheme ? 'text-[#d99b26]' : 'text-cyan-400'}`}
+              />
+              <span>{activeGameDef.demoLabel}</span>
             </button>
-
-            {ENABLE_W40K_MODE && (
-              <button
-                onClick={() => handleLaunchDemo('w40k_11e')}
-                className="flex items-center space-x-2 rounded-sm bg-[#24180c] hover:bg-[#332211] text-amber-300 border border-amber-600/50 px-3.5 py-2 text-xs font-mono font-bold uppercase tracking-wider transition-all"
-              >
-                <Shield className="h-3.5 w-3.5 text-amber-400" />
-                <span>Demo: 40k 11th (WAAAGH-42)</span>
-              </button>
-            )}
           </div>
         </div>
+
+        {/* Fast Game Mode Strip (Scalable: pills up to 4 games, compact switcher for 5+) */}
+        {enabledGames.length > 1 && (
+          <div className="pt-3.5 border-t border-[#28313d] flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mr-1">
+                Active Game:
+              </span>
+              {enabledGames.length <= 4 ? (
+                enabledGames.map((game) => {
+                  const isActive = game.id === selectedSystem;
+                  const gameAmber = game.accent === 'amber';
+                  return (
+                    <button
+                      key={game.id}
+                      type="button"
+                      onClick={() => handleSelectGame(game.id)}
+                      className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border transition-all ${
+                        isActive
+                          ? gameAmber
+                            ? 'bg-[#2a2117] text-[#f0be59] border-[#d99b26] shadow-sm'
+                            : 'bg-[#122533] text-[#6ec2e6] border-cyan-400 shadow-sm'
+                          : 'bg-[#14181e] text-slate-400 border-[#2b3440] hover:text-white hover:border-[#3c4857]'
+                      }`}
+                    >
+                      {game.id === 'w40k_11e' ? (
+                        <Shield className="h-3.5 w-3.5" />
+                      ) : (
+                        <Radio className="h-3.5 w-3.5" />
+                      )}
+                      <span>{game.name}</span>
+                    </button>
+                  );
+                })
+              ) : (
+                <GameSystemSwitcher
+                  variant="banner"
+                  value={selectedSystem}
+                  onChange={handleSelectGame}
+                />
+              )}
+            </div>
+            <span className="text-[11px] font-mono text-slate-500">
+              {isSignedIn
+                ? 'Synced to your account — your last game loads automatically on login.'
+                : 'Switch anytime from the top banner.'}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Main Operations Grid: Match Creation & Join */}
@@ -311,52 +409,18 @@ export default function HomePage() {
           </div>
 
           <form onSubmit={handleCreateMatch} className="space-y-5">
-            {/* 1. Game System Selection (40k hidden during SC:TMG Beta) */}
-            {ENABLE_W40K_MODE && (
-            <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
-                Select Game System
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setSelectedSystem('w40k_11e')}
-                  className={`p-4 rounded-2xl border text-left transition-all ${
-                    selectedSystem === 'w40k_11e'
-                      ? 'border-amber-500 bg-amber-950/20 shadow-lg shadow-amber-500/10 ring-1 ring-amber-500'
-                      : 'border-tactical-800 bg-tactical-900/60 text-slate-400 hover:border-tactical-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-sm text-white">Warhammer 40,000</span>
-                    <Shield className="h-4 w-4 text-amber-400" />
-                  </div>
-                  <span className="text-[11px] text-amber-400 font-semibold block">11th Edition (IGOUGO)</span>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Command CP, Battle-shock, Movement, Shooting, Charge, and Fights First combat steps.
-                  </p>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedSystem('starcraft_tmg')}
-                  className={`p-4 rounded-2xl border text-left transition-all ${
-                    selectedSystem === 'starcraft_tmg'
-                      ? 'border-cyan-500 bg-cyan-950/20 shadow-lg shadow-cyan-500/10 ring-1 ring-cyan-500'
-                      : 'border-tactical-800 bg-tactical-900/60 text-slate-400 hover:border-tactical-700'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-sm text-white">StarCraft: TMG</span>
-                    <Radio className="h-4 w-4 text-cyan-400" />
-                  </div>
-                  <span className="text-[11px] text-cyan-400 font-semibold block">Alternating Activations</span>
-                  <p className="text-[11px] text-slate-400 mt-1">
-                    Dynamic Supply casualties, Strategic Passing, 3&quot; Objective Control, and Tactical Cards.
-                  </p>
-                </button>
+            {/* 1. Compact Synced Game System Selector (Scales cleanly to 10+ games) */}
+            {enabledGames.length > 1 && (
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
+                  Game System
+                </label>
+                <GameSystemSwitcher
+                  variant="panel"
+                  value={selectedSystem}
+                  onChange={handleSelectGame}
+                />
               </div>
-            </div>
             )}
 
             {/* 2. Three UX Depth Modes */}
@@ -370,13 +434,13 @@ export default function HomePage() {
                     id: 'guided',
                     title: 'Guided Mode',
                     badge: 'Recommended for new players',
-                    desc: 'Step-by-step turn & phase walkthroughs, dice combat resolvers, abilities, and automatic unit tracking.',
+                    desc: activeGameDef.playModeSummary.guided,
                   },
                   {
                     id: 'scorekeeper',
                     title: 'Scorekeeper',
                     badge: null,
-                    desc: 'Fast table play: rapid VP & CP/Gas matrix, battle rounds, and instant battle report generation.',
+                    desc: activeGameDef.playModeSummary.scorekeeper,
                   },
                   {
                     id: 'quick_log',
@@ -517,20 +581,41 @@ export default function HomePage() {
 
       {/* Recent Matches & Active Sessions */}
       <div className="tabletop-card rounded-md p-5">
-        <div className="flex items-center justify-between mb-4 pb-3 border-b border-[#2b3440]">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#2b3440]">
           <div className="flex items-center space-x-2">
             <Clock className="h-4 w-4 text-[#d99b26]" />
             <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-200">
               Recent Matches
             </h2>
           </div>
-          <span className="text-xs text-slate-400 font-mono">
-            {recentMatches.length} Saved
-          </span>
+          <div className="flex items-center space-x-2">
+            <div className="flex items-center rounded-sm bg-[#101418] border border-[#2b3440] p-0.5 text-[10px] font-mono">
+              <button
+                type="button"
+                onClick={() => setRecentFilter('all')}
+                className={`px-2 py-0.5 rounded-sm font-bold ${
+                  recentFilter === 'all' ? 'bg-[#202730] text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                All ({recentMatches.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRecentFilter('active_game')}
+                className={`px-2 py-0.5 rounded-sm font-bold ${
+                  recentFilter === 'active_game'
+                    ? 'bg-[#202730] text-[#d99b26]'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {activeGameDef.shortName}
+              </button>
+            </div>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {recentMatches.map((m) => (
+          {filteredRecentMatches.map((m) => (
             <Link
               key={m.roomCode}
               href={`/match/${m.roomCode}`}

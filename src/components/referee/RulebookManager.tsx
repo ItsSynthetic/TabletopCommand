@@ -1,13 +1,24 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { RuleChunk, GameSystem } from '@/lib/types';
 import { RULE_CHUNKS } from '@/lib/ragData';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { getSiteSettings } from '@/lib/storage';
+import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { BookOpen, Search, Plus, Upload, CheckCircle2, FileText } from 'lucide-react';
 
 export function RulebookManager() {
   const [activeSystem, setActiveSystem] = useState<GameSystem>('starcraft_tmg');
+
+  useEffect(() => {
+    const sync = () => {
+      setActiveSystem(getActiveGameSystem(getSiteSettings()));
+    };
+    sync();
+    window.addEventListener(GAME_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(GAME_CHANGED_EVENT, sync);
+  }, []);
   const [searchQuery, setSearchQuery] = useState('');
   const [chunks, setChunks] = useState<RuleChunk[]>(RULE_CHUNKS);
   const [showUploadModal, setShowUploadModal] = useState(false);

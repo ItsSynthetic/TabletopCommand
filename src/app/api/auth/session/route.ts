@@ -33,6 +33,7 @@ export async function GET(req: Request) {
   let username = session.username;
   let realName: string | null = session.realName || null;
   let usernameSet = session.usernameSet !== undefined ? Boolean(session.usernameSet) : true;
+  let preferredGameSystem: string | null = null;
 
   if (isOwnerAdminEmail(session.email)) {
     role = 'admin';
@@ -40,7 +41,7 @@ export async function GET(req: Request) {
     isTo = true;
   }
 
-  // Always hydrate latest role / tier / TO access & username status from Cloudflare D1
+  // Always hydrate latest role / tier / TO access, username & preferred game from Cloudflare D1
   if (env.DB) {
     try {
       const dbUser = await env.DB.prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
@@ -56,6 +57,7 @@ export async function GET(req: Request) {
         displayName = dbUser.username || displayName;
         realName = dbUser.real_name || null;
         usernameSet = Boolean(dbUser.username_set);
+        preferredGameSystem = dbUser.preferred_game_system || null;
         // Touch last_seen_at in background
         await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
           .bind(new Date().toISOString(), dbUser.id)
@@ -75,6 +77,7 @@ export async function GET(req: Request) {
       displayName,
       realName,
       usernameSet,
+      preferredGameSystem,
       provider: session.provider,
       role,
       tier,

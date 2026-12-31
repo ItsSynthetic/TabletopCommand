@@ -17,6 +17,7 @@ import {
   deleteUserArmy,
   getSiteSettings,
 } from '@/lib/storage';
+import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { StarCraftArmyCatalogPicker } from '@/components/starcraft/StarCraftArmyCatalogPicker';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
 import { AuthModal } from '@/components/AuthModal';
@@ -37,6 +38,7 @@ export default function MyArmiesPage() {
   const [user, setUser] = useState<UserAccount | null>(null);
   const [armies, setArmies] = useState<SavedArmy[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeGame, setActiveGame] = useState<GameSystem>('starcraft_tmg');
   const [filterSystem, setFilterSystem] = useState<'all' | GameSystem>('all');
   const [showAuthModal, setShowAuthModal] = useState(false);
 
@@ -53,15 +55,31 @@ export default function MyArmiesPage() {
   };
 
   useEffect(() => {
-    const sync = () => {
+    const initialSettings = getSiteSettings();
+    const initialSys = getActiveGameSystem(initialSettings);
+    setActiveGame(initialSys);
+    setFilterSystem(initialSys);
+
+    const syncData = () => {
       const u = getCurrentUser();
+      const settings = getSiteSettings();
       setUser(u);
-      setW40kEnabled(getSiteSettings().enableW40k);
+      setW40kEnabled(settings.enableW40k);
+      setActiveGame(getActiveGameSystem(settings));
       reloadArmies(u);
     };
-    sync();
-    window.addEventListener('tabletop-settings-changed', sync);
-    return () => window.removeEventListener('tabletop-settings-changed', sync);
+    const onGameChange = () => {
+      const sys = getActiveGameSystem(getSiteSettings());
+      setActiveGame(sys);
+      setFilterSystem(sys);
+    };
+    syncData();
+    window.addEventListener('tabletop-settings-changed', syncData);
+    window.addEventListener(GAME_CHANGED_EVENT, onGameChange);
+    return () => {
+      window.removeEventListener('tabletop-settings-changed', syncData);
+      window.removeEventListener(GAME_CHANGED_EVENT, onGameChange);
+    };
   }, []);
 
   const filteredArmies = armies.filter((a) => {
@@ -170,7 +188,11 @@ export default function MyArmiesPage() {
               setMineralCapInput(1000);
               setBuilderMode('starcraft_tmg');
             }}
-            className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
+            className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-sm font-mono font-black text-xs uppercase ${
+              activeGame === 'starcraft_tmg'
+                ? 'bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] border-b-2 border-[#9e6f14]'
+                : 'bg-[#202730] hover:bg-[#2a333f] text-cyan-300 border border-cyan-500/40'
+            }`}
           >
             <Plus className="h-4 w-4" />
             <span>New StarCraft Army</span>
@@ -183,7 +205,11 @@ export default function MyArmiesPage() {
                 setW40kPointsCapInput(2000);
                 setBuilderMode('w40k_11e');
               }}
-              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-[#d99b26] border border-[#d99b26]/50 font-mono font-black text-xs uppercase"
+              className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-sm font-mono font-black text-xs uppercase ${
+                activeGame === 'w40k_11e'
+                  ? 'bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] border-b-2 border-[#9e6f14]'
+                  : 'bg-[#202730] hover:bg-[#2a333f] text-[#d99b26] border border-[#d99b26]/50'
+              }`}
             >
               <Plus className="h-4 w-4" />
               <span>New 40k Army</span>

@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
-import { getCurrentUser, getActiveMatch } from '@/lib/storage';
+import { getCurrentUser, getActiveMatch, getSiteSettings } from '@/lib/storage';
+import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { GameSystem, MatchRoom, UserAccount } from '@/lib/types';
 import {
   Scale,
@@ -56,19 +57,27 @@ export function FloatingAiRulesWidget() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RefereeAnswer | null>(null);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
+  const [workspaceSystem, setWorkspaceSystem] = useState<GameSystem>('starcraft_tmg');
   const [manualSystem, setManualSystem] = useState<GameSystem | null>(null);
 
   const syncUserAndMatch = useCallback(() => {
     setUser(getCurrentUser());
     setActiveMatch(getActiveMatch());
+    setWorkspaceSystem(getActiveGameSystem(getSiteSettings()));
   }, []);
 
   useEffect(() => {
     syncUserAndMatch();
+    const onGameChanged = () => {
+      setWorkspaceSystem(getActiveGameSystem(getSiteSettings()));
+      setManualSystem(null);
+    };
     window.addEventListener('tabletop-settings-changed', syncUserAndMatch);
+    window.addEventListener(GAME_CHANGED_EVENT, onGameChanged);
     window.addEventListener('storage', syncUserAndMatch);
     return () => {
       window.removeEventListener('tabletop-settings-changed', syncUserAndMatch);
+      window.removeEventListener(GAME_CHANGED_EVENT, onGameChanged);
       window.removeEventListener('storage', syncUserAndMatch);
     };
   }, [pathname, syncUserAndMatch]);
@@ -91,7 +100,7 @@ export function FloatingAiRulesWidget() {
     return null;
   }
 
-  const gameSystem: GameSystem = manualSystem || activeMatch?.gameSystem || 'starcraft_tmg';
+  const gameSystem: GameSystem = manualSystem || activeMatch?.gameSystem || workspaceSystem;
   const gameLabel =
     gameSystem === 'w40k_11e' ? 'Warhammer 40k (11th)' : 'StarCraft: TMG';
   const quickPrompts = gameSystem === 'w40k_11e' ? W40K_QUICK_PROMPTS : SC_QUICK_PROMPTS;

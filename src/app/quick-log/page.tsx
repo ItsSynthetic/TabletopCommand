@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { GameSystem, MatchRoom, MatchPhoto } from '@/lib/types';
@@ -9,7 +9,8 @@ import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { getAllW40kFactions } from '@/lib/w40kCatalog';
 import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
-import { ENABLE_W40K_MODE } from '@/lib/constants';
+import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
+import { GameSystemSwitcher } from '@/components/GameSystemSwitcher';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2, Crown, Lock } from 'lucide-react';
 
@@ -27,6 +28,30 @@ export default function QuickLogPage() {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [photoCaption, setPhotoCaption] = useState('Final board state for tournament log');
   const [submitted, setSubmitted] = useState(false);
+
+  const applyGameDefaults = (sys: GameSystem) => {
+    setGameSystem(sys);
+    if (sys === 'w40k_11e') {
+      setP1Faction((prev) => (['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Adeptus Astartes' : prev));
+      setP2Faction((prev) => (['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Necrons' : prev));
+      setP1Vp((prev) => (prev <= 20 ? 78 : prev));
+      setP2Vp((prev) => (prev <= 20 ? 64 : prev));
+    } else {
+      setP1Faction((prev) => (!['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Terran' : prev));
+      setP2Faction((prev) => (!['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Zerg' : prev));
+      setP1Vp((prev) => (prev > 30 ? 12 : prev));
+      setP2Vp((prev) => (prev > 30 ? 9 : prev));
+    }
+  };
+
+  useEffect(() => {
+    const sync = () => {
+      applyGameDefaults(getActiveGameSystem(getSiteSettings()));
+    };
+    sync();
+    window.addEventListener(GAME_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(GAME_CHANGED_EVENT, sync);
+  }, []);
 
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -192,61 +217,17 @@ export default function QuickLogPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* System Selection (40k hidden during SC:TMG Beta) */}
-          {ENABLE_W40K_MODE && (
+          {/* Scalable Game System Selector (Synced with Top Banner) */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-2">
+            <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
               Game System
             </label>
-            <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setGameSystem('w40k_11e');
-                  if (['Terran', 'Zerg', 'Protoss'].includes(p1Faction)) setP1Faction('Adeptus Astartes');
-                  if (['Terran', 'Zerg', 'Protoss'].includes(p2Faction)) setP2Faction('Necrons');
-                  if (p1Vp <= 20 && p2Vp <= 20) {
-                    setP1Vp(78);
-                    setP2Vp(64);
-                  }
-                }}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  gameSystem === 'w40k_11e'
-                    ? 'border-amber-500 bg-amber-950/20 text-white'
-                    : 'border-tactical-800 bg-tactical-900 text-slate-400'
-                }`}
-              >
-                <div className="flex items-center space-x-2 font-bold text-xs">
-                  <Shield className="h-4 w-4 text-amber-400" />
-                  <span>Warhammer 40,000 (11th Ed)</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setGameSystem('starcraft_tmg');
-                  if (!['Terran', 'Zerg', 'Protoss'].includes(p1Faction)) setP1Faction('Terran');
-                  if (!['Terran', 'Zerg', 'Protoss'].includes(p2Faction)) setP2Faction('Zerg');
-                  if (p1Vp > 30 || p2Vp > 30) {
-                    setP1Vp(12);
-                    setP2Vp(9);
-                  }
-                }}
-                className={`p-3 rounded-2xl border text-left transition-all ${
-                  gameSystem === 'starcraft_tmg'
-                    ? 'border-cyan-500 bg-cyan-950/20 text-white'
-                    : 'border-tactical-800 bg-tactical-900 text-slate-400'
-                }`}
-              >
-                <div className="flex items-center space-x-2 font-bold text-xs">
-                  <Radio className="h-4 w-4 text-cyan-400" />
-                  <span>StarCraft: TMG</span>
-                </div>
-              </button>
-            </div>
+            <GameSystemSwitcher
+              variant="panel"
+              value={gameSystem}
+              onChange={(sys) => applyGameDefaults(sys)}
+            />
           </div>
-          )}
 
           {/* Dynamic Faction Suggestions (includes custom WH40k faction packs) */}
           <datalist id="quicklog-factions">

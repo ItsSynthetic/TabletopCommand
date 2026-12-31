@@ -8,7 +8,7 @@ import { SiteFooter } from '@/components/SiteFooter';
 export const metadata: Metadata = {
   title: 'Tabletop Command | Wargaming Companion, Rules Referee & Tournament Engine',
   description:
-    'Production-grade tabletop companion and rules referee for StarCraft: Tabletop Miniatures Game (TMG).',
+    'Multi-game tabletop wargaming companion, army builder, rules referee, and tournament engine for StarCraft: TMG, Warhammer 40,000, and more.',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,

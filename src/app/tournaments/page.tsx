@@ -16,6 +16,7 @@ import {
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import { generateSwissPairings } from '@/lib/swissEngine';
+import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import {
   Trophy,
   Plus,
@@ -57,14 +58,23 @@ export default function TournamentsPage() {
   const [selectedArmyId, setSelectedArmyId] = useState('');
 
   useEffect(() => {
-    const u = getCurrentUser();
-    setUser(u);
-    if (u?.location) {
-      setEventLocation(u.location);
-      setAppLocation(u.location);
-    }
-    setTournaments(getSavedTournaments());
-    setSavedArmies(getSavedArmies(undefined, u?.id));
+    const sync = () => {
+      const u = getCurrentUser();
+      const settings = getSiteSettings();
+      const sys = getActiveGameSystem(settings);
+      setUser(u);
+      setGameSystem(sys);
+      setPointsCap(sys === 'w40k_11e' ? 2000 : 1000);
+      if (u?.location) {
+        setEventLocation(u.location);
+        setAppLocation(u.location);
+      }
+      setTournaments(getSavedTournaments());
+      setSavedArmies(getSavedArmies(undefined, u?.id));
+    };
+    sync();
+    window.addEventListener(GAME_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(GAME_CHANGED_EVENT, sync);
   }, []);
 
   const userLocation = user?.location || 'Melbourne, Victoria';

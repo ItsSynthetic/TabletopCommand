@@ -536,6 +536,7 @@ export interface UserAccount {
   authProvider: AuthProvider;
   tier: SubscriptionTier;
   role?: SiteRole; // 'admin' | 'moderator' | 'member'
+  preferredGameSystem?: GameSystem; // Last-selected game workspace persisted in Cloudflare D1
   location: string; // e.g. "Melbourne, Victoria"
   avatarUrl?: string; // Primary leaderboard / profile avatar
   preferredPortraits?: PreferredPortraits; // Preferred VS portrait per StarCraft race

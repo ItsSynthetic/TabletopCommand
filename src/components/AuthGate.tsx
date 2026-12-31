@@ -7,6 +7,7 @@ import {
   getCurrentUser,
   signInOrRegisterUser,
   updateCurrentUser,
+  getSiteSettings,
   hydrateSiteSettingsFromCloud,
   hydrateArmiesFromCloud,
   hydrateCommunityFromCloud,
@@ -14,6 +15,14 @@ import {
   hydrateClubsFromCloud,
   hydrateMatchHistoryFromCloud,
 } from '@/lib/storage';
+import {
+  applyGameTheme,
+  getActiveGameSystem,
+  getGameSystemDef,
+  hasExplicitlyPickedGame,
+  isValidGameSystem,
+  setActiveGameSystem,
+} from '@/lib/gameSystems';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { UsernameSetupModal } from './UsernameSetupModal';
 
@@ -44,6 +53,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [isSignedIn, setIsSignedIn] = useState(false);
   const [needsUsernameSetup, setNeedsUsernameSetup] = useState(false);
   const [initialRealName, setInitialRealName] = useState<string | null>(null);
+  const hydratedGameForUserRef = React.useRef<string | null>(null);
+
+  useEffect(() => {
+    // Ensure global theme matches the active game immediately on boot
+    applyGameTheme(getActiveGameSystem(getSiteSettings()));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -82,10 +97,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             displayName: u.username,
             realName: u.realName || undefined,
             usernameSet: u.usernameSet !== undefined ? Boolean(u.usernameSet) : true,
+            preferredGameSystem: isValidGameSystem(u.preferredGameSystem)
+              ? u.preferredGameSystem
+              : undefined,
             role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
             tier: u.tier === 'pro' ? 'pro' : 'free',
             organizerStatus: u.isTo ? 'approved' : 'none',
           });
+
+          // Restore user's previously selected game workspace from Cloudflare D1 on login
+          if (hydratedGameForUserRef.current !== u.id) {
+            hydratedGameForUserRef.current = u.id;
+            if (isValidGameSystem(u.preferredGameSystem)) {
+              setActiveGameSystem(u.preferredGameSystem, { syncCloud: false, markPicked: true });
+            } else if (hasExplicitlyPickedGame()) {
+              // Carry guest game pick up to newly signed-in account
+              const picked = getActiveGameSystem(getSiteSettings());
+              setActiveGameSystem(picked, { syncCloud: true, markPicked: true });
+            }
+          }
+
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           setIsSignedIn(true);
           // Sync user's armies, clubs, match history, community threads & tournaments from D1
@@ -101,6 +132,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             setNeedsUsernameSetup(false);
           }
         } else {
+          hydratedGameForUserRef.current = null;
           setIsSignedIn(Boolean(getCurrentUser()));
         }
         setChecked(true);
@@ -157,6 +189,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   }
 
   const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
+  const activeGameDef = getGameSystemDef(getActiveGameSystem(getSiteSettings()));
 
   return (
     <div className="mx-auto max-w-xl px-4 py-14 sm:py-20">
@@ -175,7 +208,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             Create Your Free Tabletop Command Account
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 leading-relaxed max-w-md mx-auto">
-            Sign up in seconds to start custom StarCraft: TMG matches, save army builds, join regional tournaments, track club Elo, and participate in the community.
+            Sign up in seconds to start custom {activeGameDef.name} matches, save army builds, join regional tournaments, track club Elo, and participate in the community.
           </p>
         </div>
 
@@ -186,11 +219,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>Save custom armies, faction portraits &amp; full match history</span>
+            <span>Save custom armies, preferred game workspace &amp; full match history</span>
           </div>
           <div className="flex items-center space-x-2">
             <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-            <span>Want to test-drive first? Try our open Demo Match without signing up!</span>
+            <span>Want to test-drive first? Try our open {activeGameDef.shortName} Demo Match without signing up!</span>
           </div>
         </div>
 
@@ -204,11 +237,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           </Link>
 
           <Link
-            href="/match/ZERG-89"
+            href={`/match/${activeGameDef.demoRoomCode}`}
             className="w-full sm:w-auto flex items-center justify-center space-x-2 px-5 py-3 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono font-bold text-xs uppercase"
           >
             <PlayCircle className="h-4 w-4 text-[#d99b26]" />
-            <span>Try Demo Match</span>
+            <span>Try {activeGameDef.shortName} Demo</span>
           </Link>
         </div>
       </div>

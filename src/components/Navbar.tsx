@@ -19,6 +19,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { ByokModal } from './ByokModal';
+import { GameSystemSwitcher } from './GameSystemSwitcher';
 import {
   getStoredByokKey,
   getCurrentUser,
@@ -27,8 +28,9 @@ import {
   isAdminUser,
   getEffectiveUserRole,
 } from '@/lib/storage';
+import { GAME_CHANGED_EVENT, getActiveGameSystem, getGameSystemDef } from '@/lib/gameSystems';
 import { getUserAvatar } from '@/lib/portraits';
-import { UserAccount, MatchRoom, SiteFeatureFlags } from '@/lib/types';
+import { UserAccount, MatchRoom, SiteFeatureFlags, GameSystem } from '@/lib/types';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -37,19 +39,28 @@ export function Navbar() {
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteFeatureFlags>(getSiteSettings());
+  const [activeGame, setActiveGame] = useState<GameSystem>('starcraft_tmg');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const refresh = () => {
+      const settings = getSiteSettings();
       setHasByokKey(Boolean(getStoredByokKey()));
       setCurrentUser(getCurrentUser());
       setActiveMatch(getActiveMatch());
-      setSiteSettings(getSiteSettings());
+      setSiteSettings(settings);
+      setActiveGame(getActiveGameSystem(settings));
     };
     refresh();
     window.addEventListener('tabletop-settings-changed', refresh);
-    return () => window.removeEventListener('tabletop-settings-changed', refresh);
+    window.addEventListener(GAME_CHANGED_EVENT, refresh);
+    return () => {
+      window.removeEventListener('tabletop-settings-changed', refresh);
+      window.removeEventListener(GAME_CHANGED_EVENT, refresh);
+    };
   }, [showByokModal, pathname]);
+
+  const activeGameDef = getGameSystemDef(activeGame);
 
   const userRole = getEffectiveUserRole(currentUser);
   const isAdmin = isAdminUser(currentUser);
@@ -71,36 +82,35 @@ export function Navbar() {
     <>
       <header className="sticky top-0 z-40 w-full border-b border-[#2b3440] bg-[#15191f]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 h-16">
-          {/* Left: Brand Mark with Custom Tabletop Command Logo */}
-          <Link href="/" className="flex items-center space-x-3 group shrink-0">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.svg"
-              alt="Tabletop Command Logo"
-              className="h-9 w-9 shrink-0 group-hover:scale-105 transition-transform"
-            />
-            <div className="leading-tight">
-              <div className="flex items-center space-x-1.5 sm:space-x-2">
-                <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
-                  TABLETOP<span className="text-[#d99b26]">COMMAND</span>
-                </span>
-                <span className="rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#101418] shadow-sm">
-                  BETA
-                </span>
-                {siteSettings.enableW40k && (
-                  <span className="hidden xl:inline rounded-sm bg-[#2a2117] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#d99b26] border border-[#524028]">
-                    40K
+          {/* Left: Brand Mark + Global Top-Banner Game System Switcher */}
+          <div className="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
+            <Link href="/" className="flex items-center space-x-2.5 group shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/logo.svg"
+                alt="Tabletop Command Logo"
+                className="h-9 w-9 shrink-0 group-hover:scale-105 transition-transform"
+              />
+              <div className="leading-tight">
+                <div className="flex items-center space-x-1.5">
+                  <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
+                    TABLETOP<span className="text-[#d99b26]">COMMAND</span>
                   </span>
-                )}
-                <span className="hidden sm:inline rounded-sm bg-[#1b2733] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#6ec2e6] border border-[#2d4559]">
-                  SC:TMG
+                  <span className="rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#101418] shadow-sm">
+                    BETA
+                  </span>
+                </div>
+                <span className="text-[10px] text-[#8d99a6] hidden sm:block">
+                  {activeGameDef.name} · {activeGameDef.edition}
                 </span>
               </div>
-              <span className="text-[10px] text-[#8d99a6] hidden sm:block">
-                Dual-System Open Beta · SC:TMG &amp; WH40k
-              </span>
+            </Link>
+
+            {/* Interactive Top-Banner Game Switcher */}
+            <div className="pl-2 border-l border-[#2b3440]">
+              <GameSystemSwitcher variant="banner" />
             </div>
-          </Link>
+          </div>
 
           {/* Center: Clear, Spacious Primary Navigation */}
           <nav className="hidden lg:flex items-center h-full space-x-1">
@@ -216,7 +226,16 @@ export function Navbar() {
 
         {/* Mobile Dropdown Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#2b3440] bg-[#15191f] px-4 py-3 space-y-1.5">
+          <div className="lg:hidden border-t border-[#2b3440] bg-[#15191f] px-4 py-3 space-y-2">
+            <div className="pb-2 border-b border-[#2b3440]">
+              <span className="block font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1.5">
+                Active Game Workspace
+              </span>
+              <GameSystemSwitcher
+                variant="panel"
+                onChange={() => setMobileMenuOpen(false)}
+              />
+            </div>
             {navLinks.map((link) => {
               const Icon = link.icon;
               const isActive =
