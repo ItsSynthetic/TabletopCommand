@@ -358,9 +358,9 @@ export default function AuthAccountPage() {
               <span className="text-[11px] font-mono text-slate-400">Free Forever Core Tier</span>
             </div>
 
-            {/* Official Branded OAuth Buttons: Google & Apple (Supabase Auth Integrated) */}
+            {/* Official Branded OAuth Buttons: Google (+ Apple when configured on Cloudflare) */}
             <div className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className={`grid grid-cols-1 ${oauthProviders.apple ? 'sm:grid-cols-2' : ''} gap-3`}>
                 <button
                   type="button"
                   disabled={authLoading !== null}
@@ -394,35 +394,26 @@ export default function AuthAccountPage() {
                   </span>
                 </button>
 
-                <button
-                  type="button"
-                  disabled={authLoading !== null}
-                  onClick={() => handleOAuthSignIn('apple')}
-                  className="flex items-center justify-center space-x-3 h-11 px-4 rounded-md bg-black hover:bg-[#1a1a1a] active:bg-[#262626] text-white border border-white/25 font-sans font-medium text-sm shadow-sm transition-all disabled:opacity-60"
-                >
-                  <svg className="h-5 w-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-                    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
-                  </svg>
-                  <span>
-                    {authLoading === 'apple'
-                      ? 'Redirecting to Apple...'
-                      : mode === 'signup'
-                      ? 'Sign up with Apple'
-                      : 'Sign in with Apple'}
-                  </span>
-                </button>
+                {oauthProviders.apple && (
+                  <button
+                    type="button"
+                    disabled={authLoading !== null}
+                    onClick={() => handleOAuthSignIn('apple')}
+                    className="flex items-center justify-center space-x-3 h-11 px-4 rounded-md bg-black hover:bg-[#1a1a1a] active:bg-[#262626] text-white border border-white/25 font-sans font-medium text-sm shadow-sm transition-all disabled:opacity-60"
+                  >
+                    <svg className="h-5 w-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z" />
+                    </svg>
+                    <span>
+                      {authLoading === 'apple'
+                        ? 'Redirecting to Apple...'
+                        : mode === 'signup'
+                        ? 'Sign up with Apple'
+                        : 'Sign in with Apple'}
+                    </span>
+                  </button>
+                )}
               </div>
-
-              {(!oauthProviders.google || !oauthProviders.apple) && (
-                <p className="text-[11px] font-mono text-slate-400 bg-[#14181e] border border-[#2b3440] rounded-sm px-3 py-1.5">
-                  Email &amp; Password accounts are live on Cloudflare D1.{' '}
-                  {!oauthProviders.google && !oauthProviders.apple
-                    ? 'Google & Apple buttons activate automatically once their OAuth secrets are added to Cloudflare Workers.'
-                    : !oauthProviders.google
-                    ? 'Google sign-in activates once GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET are added to Cloudflare.'
-                    : 'Apple sign-in activates once Apple Developer secrets are added to Cloudflare.'}
-                </p>
-              )}
 
               {authError && (
                 <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-500/40 rounded-sm px-3 py-2">
