@@ -8,7 +8,9 @@ import {
   SavedArmy,
   AuthProvider,
   StarCraftFaction,
+  VisualMode,
 } from '@/lib/types';
+import { getVisualMode, setVisualMode, VISUAL_MODE_CHANGED_EVENT } from '@/lib/gameSystems';
 import {
   FACTION_PORTRAITS,
   DEFAULT_PREFERRED_PORTRAITS,
@@ -67,6 +69,7 @@ export default function AuthAccountPage() {
   const [showForgotForm, setShowForgotForm] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [newResetPassword, setNewResetPassword] = useState('');
+  const [visualMode, setVisualModeState] = useState<VisualMode>('immersive');
   const [oauthProviders, setOauthProviders] = useState<{
     google: boolean;
     apple: boolean;
@@ -96,6 +99,9 @@ export default function AuthAccountPage() {
 
   useEffect(() => {
     loadAccountData(getCurrentUser());
+    setVisualModeState(getVisualMode());
+    const syncVisual = () => setVisualModeState(getVisualMode());
+    window.addEventListener(VISUAL_MODE_CHANGED_EVENT, syncVisual);
 
     // Capture ?next= redirect target & surface any OAuth ?error= message
     if (typeof window !== 'undefined') {
@@ -166,6 +172,7 @@ export default function AuthAccountPage() {
       .catch(() => {
         // Ignore network errors in offline preview
       });
+    return () => window.removeEventListener(VISUAL_MODE_CHANGED_EVENT, syncVisual);
   }, []);
 
   const effectiveLocation = customLocation.trim() || location;
@@ -718,6 +725,48 @@ export default function AuthAccountPage() {
                     className="px-3 py-1.5 rounded-sm bg-cyan-500 hover:bg-cyan-400 text-[#050a0e] font-mono font-bold text-xs"
                   >
                     Update
+                  </button>
+                </div>
+              </div>
+
+              {/* Visual Display Mode Preference (Immersive Default vs Simple Mode) */}
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase font-mono text-slate-300">
+                    Display Mode
+                  </span>
+                  <span className="text-[10px] font-mono text-slate-400">Synced to account</span>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVisualModeState('immersive');
+                      setVisualMode('immersive', { syncCloud: true });
+                      setNotice('Switched to Immersive Cinematic Mode.');
+                    }}
+                    className={`py-2 px-3 rounded-md border text-xs font-mono font-bold transition-all ${
+                      visualMode === 'immersive'
+                        ? 'border-[#d99b26] bg-[#d99b26]/20 text-[#f0c05a]'
+                        : 'border-white/10 bg-black/30 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Immersive (Default)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVisualModeState('simple');
+                      setVisualMode('simple', { syncCloud: true });
+                      setNotice('Switched to Simple High-Contrast Mode.');
+                    }}
+                    className={`py-2 px-3 rounded-md border text-xs font-mono font-bold transition-all ${
+                      visualMode === 'simple'
+                        ? 'border-emerald-500 bg-emerald-500/15 text-emerald-300'
+                        : 'border-white/10 bg-black/30 text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Simple Mode
                   </button>
                 </div>
               </div>

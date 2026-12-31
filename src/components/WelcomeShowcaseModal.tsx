@@ -101,8 +101,23 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
           <X className="h-4 w-4" />
         </button>
 
-        {/* Hero Header */}
-        <div className="px-5 pt-6 pb-5 sm:px-8 sm:pt-7 sm:pb-5 bg-gradient-to-b from-[#1d242d] to-[#161b22] border-b border-[#28313d]">
+        {/* Cinematic Art-Backed Hero Header */}
+        <div className="relative px-5 pt-6 pb-5 sm:px-8 sm:pt-7 sm:pb-6 border-b border-white/10 overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={activeDef.artwork.heroBackdrop}
+            alt=""
+            className="immersive-only absolute inset-0 h-full w-full object-cover object-center opacity-35 transition-opacity duration-500"
+          />
+          <div
+            className="immersive-only absolute inset-0"
+            style={{
+              background: is40k
+                ? 'linear-gradient(180deg, rgba(11,8,6,0.65) 0%, rgba(16,12,9,0.96) 100%)'
+                : 'linear-gradient(180deg, rgba(8,12,18,0.62) 0%, rgba(13,18,26,0.96) 100%)',
+            }}
+          />
+          <div className="relative z-10">
           <div className="flex items-center space-x-3 mb-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -206,6 +221,7 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                 );
               })}
             </div>
+          </div>
           </div>
         </div>
 

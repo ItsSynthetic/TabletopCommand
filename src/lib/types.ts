@@ -1,6 +1,7 @@
 // Tabletop Command - Core TypeScript Types
 
 export type GameSystem = 'w40k_11e' | 'starcraft_tmg';
+export type VisualMode = 'immersive' | 'simple';
 export type DepthMode = 'guided' | 'scorekeeper' | 'quick_log';
 export type MatchStatus = 'lobby' | 'in_progress' | 'completed' | 'abandoned';
 export type PlayerIndex = 1 | 2;
@@ -537,6 +538,7 @@ export interface UserAccount {
   tier: SubscriptionTier;
   role?: SiteRole; // 'admin' | 'moderator' | 'member'
   preferredGameSystem?: GameSystem; // Last-selected game workspace persisted in Cloudflare D1
+  visualMode?: VisualMode; // 'immersive' (default) | 'simple'
   location: string; // e.g. "Melbourne, Victoria"
   avatarUrl?: string; // Primary leaderboard / profile avatar
   preferredPortraits?: PreferredPortraits; // Preferred VS portrait per StarCraft race

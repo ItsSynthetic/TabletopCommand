@@ -34,6 +34,7 @@ export async function GET(req: Request) {
   let realName: string | null = session.realName || null;
   let usernameSet = session.usernameSet !== undefined ? Boolean(session.usernameSet) : true;
   let preferredGameSystem: string | null = null;
+  let visualMode: string = 'immersive';
 
   if (isOwnerAdminEmail(session.email)) {
     role = 'admin';
@@ -58,6 +59,7 @@ export async function GET(req: Request) {
         realName = dbUser.real_name || null;
         usernameSet = Boolean(dbUser.username_set);
         preferredGameSystem = dbUser.preferred_game_system || null;
+        visualMode = dbUser.visual_mode === 'simple' ? 'simple' : 'immersive';
         // Touch last_seen_at in background
         await env.DB.prepare('UPDATE users SET last_seen_at = ? WHERE id = ?')
           .bind(new Date().toISOString(), dbUser.id)
@@ -78,6 +80,7 @@ export async function GET(req: Request) {
       realName,
       usernameSet,
       preferredGameSystem,
+      visualMode,
       provider: session.provider,
       role,
       tier,

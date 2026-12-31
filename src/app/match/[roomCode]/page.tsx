@@ -15,6 +15,7 @@ import { getMatchByRoomCode, saveMatch, setActiveMatchRoomCode, deleteMatch } fr
 import { subscribeToMatchRoom } from '@/lib/supabase';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { getW40kTotalVp } from '@/lib/w40kEngine';
+import { setActiveGameSystem } from '@/lib/gameSystems';
 import { W40kGuidedMode } from '@/components/w40k/W40kGuidedMode';
 import { W40kScorekeeperMode } from '@/components/w40k/W40kScorekeeperMode';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
@@ -217,6 +218,12 @@ export default function MatchRoomPage() {
 
     return () => clearInterval(interval);
   }, [roomCode, isPublicDemoRoom]);
+
+  // Ensure ambient world backdrop & theme match the room's game system
+  useEffect(() => {
+    if (!match?.gameSystem) return;
+    setActiveGameSystem(match.gameSystem, { syncCloud: false, markPicked: false });
+  }, [match?.gameSystem]);
 
   // Subscribe to legacy Realtime channel if configured
   useEffect(() => {
@@ -699,7 +706,7 @@ export default function MatchRoomPage() {
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 lg:px-8 space-y-4">
       {/* Tabletop Control Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-tactical-800 bg-tactical-950 p-3 sm:p-4 shadow-xl">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl cinematic-glass p-3.5 sm:p-4">
         <div className="flex items-center space-x-3">
           <div
             className={`flex h-10 w-10 items-center justify-center rounded-xl p-0.5 border ${
@@ -1222,7 +1229,7 @@ export default function MatchRoomPage() {
       </div>
 
       {/* Match Log Feed */}
-      <div className="rounded-2xl border border-tactical-800 bg-tactical-950 p-4 shadow-xl">
+      <div className="rounded-xl cinematic-glass p-4">
         <div className="flex items-center justify-between pb-2 mb-3 border-b border-tactical-800 text-xs">
           <span className="font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5">
             <ListOrdered className="h-4 w-4 text-amber-400" />

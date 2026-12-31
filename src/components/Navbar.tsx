@@ -8,7 +8,7 @@ import {
   Trophy,
   Users,
   BookOpen,
-  Key,
+  SlidersHorizontal,
   Layers,
   Menu,
   X,
@@ -18,7 +18,7 @@ import {
   Crown,
   Settings,
 } from 'lucide-react';
-import { ByokModal } from './ByokModal';
+import { DisplaySettingsModal } from './DisplaySettingsModal';
 import { GameSystemSwitcher } from './GameSystemSwitcher';
 import {
   getStoredByokKey,
@@ -28,18 +28,25 @@ import {
   isAdminUser,
   getEffectiveUserRole,
 } from '@/lib/storage';
-import { GAME_CHANGED_EVENT, getActiveGameSystem, getGameSystemDef } from '@/lib/gameSystems';
+import {
+  GAME_CHANGED_EVENT,
+  VISUAL_MODE_CHANGED_EVENT,
+  getActiveGameSystem,
+  getGameSystemDef,
+  getVisualMode,
+} from '@/lib/gameSystems';
 import { getUserAvatar } from '@/lib/portraits';
-import { UserAccount, MatchRoom, SiteFeatureFlags, GameSystem } from '@/lib/types';
+import { UserAccount, MatchRoom, SiteFeatureFlags, GameSystem, VisualMode } from '@/lib/types';
 
 export function Navbar() {
   const pathname = usePathname();
-  const [showByokModal, setShowByokModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [hasByokKey, setHasByokKey] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteFeatureFlags>(getSiteSettings());
   const [activeGame, setActiveGame] = useState<GameSystem>('starcraft_tmg');
+  const [visualMode, setVisualModeState] = useState<VisualMode>('immersive');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
@@ -50,15 +57,18 @@ export function Navbar() {
       setActiveMatch(getActiveMatch());
       setSiteSettings(settings);
       setActiveGame(getActiveGameSystem(settings));
+      setVisualModeState(getVisualMode());
     };
     refresh();
     window.addEventListener('tabletop-settings-changed', refresh);
     window.addEventListener(GAME_CHANGED_EVENT, refresh);
+    window.addEventListener(VISUAL_MODE_CHANGED_EVENT, refresh);
     return () => {
       window.removeEventListener('tabletop-settings-changed', refresh);
       window.removeEventListener(GAME_CHANGED_EVENT, refresh);
+      window.removeEventListener(VISUAL_MODE_CHANGED_EVENT, refresh);
     };
-  }, [showByokModal, pathname]);
+  }, [showSettingsModal, pathname]);
 
   const activeGameDef = getGameSystemDef(activeGame);
 
@@ -80,7 +90,13 @@ export function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-[#2b3440] bg-[#15191f]/95 backdrop-blur-md">
+      <header
+        className={`sticky top-0 z-40 w-full border-b transition-colors ${
+          visualMode === 'simple'
+            ? 'border-[#2b3440] bg-[#15191f]'
+            : 'border-white/10 bg-black/60 backdrop-blur-xl'
+        }`}
+      >
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 h-16">
           {/* Left: Brand Mark + Global Top-Banner Game System Switcher */}
           <div className="flex items-center space-x-2.5 sm:space-x-3 shrink-0">
@@ -191,15 +207,21 @@ export function Navbar() {
             </Link>
 
             <button
-              onClick={() => setShowByokModal(true)}
-              className={`p-2 rounded-sm border transition-colors ${
-                hasByokKey
-                  ? 'border-emerald-600/50 bg-emerald-950/50 text-emerald-400 hover:bg-emerald-900/50'
-                  : 'border-[#2b3440] bg-[#1a2028] text-[#8d99a6] hover:text-[#d99b26] hover:border-[#3a4654]'
+              onClick={() => setShowSettingsModal(true)}
+              className={`flex items-center space-x-1.5 px-2.5 py-2 rounded-sm border transition-colors text-[11px] font-mono ${
+                visualMode === 'simple'
+                  ? 'border-emerald-500/50 bg-emerald-950/50 text-emerald-300'
+                  : hasByokKey
+                  ? 'border-[#d99b26]/50 bg-[#d99b26]/10 text-[#f0be59]'
+                  : 'border-white/15 bg-white/[0.05] text-slate-300 hover:text-white hover:border-white/30'
               }`}
-              title={hasByokKey ? 'Gemini API Key Active (Click to edit)' : 'Optional: Bring Your Own Gemini API Key'}
+              title="Display Mode (Immersive / Simple) & API Key Settings"
+              aria-label="Open Display and App Settings"
             >
-              <Key className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span className="hidden xl:inline">
+                {visualMode === 'simple' ? 'Simple' : 'Settings'}
+              </span>
             </button>
           </div>
 
@@ -275,19 +297,20 @@ export function Navbar() {
               <button
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setShowByokModal(true);
+                  setShowSettingsModal(true);
                 }}
-                className="p-2.5 rounded-sm bg-[#1a2028] text-slate-300 border border-[#2b3440]"
-                title="API Key Settings"
+                className="flex items-center space-x-1.5 px-3 py-2.5 rounded-sm bg-[#1a2028] text-slate-200 border border-white/15 text-xs font-mono font-bold"
+                title="Display Mode & Settings"
               >
-                <Key className="h-4 w-4" />
+                <SlidersHorizontal className="h-4 w-4 text-[#d99b26]" />
+                <span>Settings</span>
               </button>
             </div>
           </div>
         )}
       </header>
 
-      {showByokModal && <ByokModal onClose={() => setShowByokModal(false)} />}
+      {showSettingsModal && <DisplaySettingsModal onClose={() => setShowSettingsModal(false)} />}
     </>
   );
 }

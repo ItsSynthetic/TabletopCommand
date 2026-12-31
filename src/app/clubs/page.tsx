@@ -6,6 +6,7 @@ import { getSavedClubs, saveClubs, getCurrentUser, getSiteSettings } from '@/lib
 import { getAvatarForPlayerName, getUserAvatar } from '@/lib/portraits';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
   Users,
   Trophy,
@@ -87,29 +88,22 @@ export default function ClubsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 tabletop-card-active rounded-md p-6">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#d99b26] uppercase tracking-widest mb-1.5">
-            <Users className="h-4 w-4" />
-            <span>Local Gaming Clubs &amp; Ladders</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">Clubs &amp; Elo Rankings</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Private gaming clubs, player Elo ratings, faction win rates, and seasonal escalation leagues.
-          </p>
-        </div>
-
-        <div className="flex items-center space-x-2">
+      {/* Cinematic Club Banner */}
+      <PageHeroBanner
+        scene="hero"
+        eyebrow="Local Gaming Clubs & Elo Ladders"
+        title="Clubs & Elo Rankings"
+        description="Private gaming clubs, player Elo ratings across StarCraft: TMG and Warhammer 40,000, faction win rates, and escalation leagues."
+        actions={
           <button
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center space-x-2 px-4 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
+            className="flex items-center space-x-2 px-4 py-2.5 rounded-md bg-gradient-to-r from-[#d99b26] to-[#ebb74d] hover:brightness-110 text-[#110c07] font-mono font-black text-xs uppercase shadow-lg"
           >
             <Plus className="h-4 w-4" />
             <span>Create Club</span>
           </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Main Grid: Club Selector, Invite Code & Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

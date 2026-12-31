@@ -11,6 +11,7 @@ import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
 import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { GameSystemSwitcher } from '@/components/GameSystemSwitcher';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2, Crown, Lock } from 'lucide-react';
 
@@ -202,20 +203,16 @@ export default function QuickLogPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-      <div className="tabletop-card-active rounded-md p-6 sm:p-8">
-        <div className="flex items-center space-x-3 mb-6 pb-4 border-b border-tactical-800">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400">
-            <FileText className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-black text-white">Quick Log Match (30-Second Entry)</h1>
-            <p className="text-xs text-slate-400">
-              Record completed tabletop match results directly into history and club rankings.
-            </p>
-          </div>
-        </div>
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 space-y-6">
+      <PageHeroBanner
+        scene="table"
+        gameOverride={gameSystem}
+        eyebrow="30-Second Post-Game Logger"
+        title="Quick Log Match"
+        description="Finished a game at the table? Record final Victory Points directly into cloud Match History, Battle Reports, and Club Elo rankings."
+      />
 
+      <div className="tabletop-card-active rounded-xl p-6 sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Scalable Game System Selector (Synced with Top Banner) */}
           <div>

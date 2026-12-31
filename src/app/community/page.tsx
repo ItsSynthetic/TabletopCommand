@@ -20,6 +20,7 @@ import {
   isAdminUser,
 } from '@/lib/storage';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
   MessageSquare,
   Plus,
@@ -183,54 +184,43 @@ export default function CommunityPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* Header Banner */}
-      <div className="tabletop-card-active rounded-md p-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono font-bold uppercase tracking-widest text-[#d99b26] mb-1.5">
-            <MessageSquare className="h-4 w-4" />
-            <span>Community Board</span>
-            <span className="px-2 py-0.5 rounded-sm bg-[#202730] border border-[#3a4654] text-[10px] text-slate-200">
-              Role: {role.replace('_', ' ').toUpperCase()}
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">
-            StarCraft: TMG Player Forum
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Share army lists for feedback, ask community rules questions, and organize local games or tournaments.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
-            <Link
-              href="/admin"
-              className="flex items-center space-x-1.5 px-3.5 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] font-mono text-xs font-bold uppercase"
-            >
-              <Settings className="h-4 w-4 text-[#d99b26]" />
-              <span>Site Admin</span>
-            </Link>
-          )}
-
-          {isMemberOrHigher ? (
-            <button
-              onClick={() => setShowNewPost(true)}
-              className="flex items-center space-x-2 px-5 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New Discussion</span>
-            </button>
-          ) : (
-            <Link
-              href="/auth"
-              className="flex items-center space-x-2 px-5 py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono font-black text-xs uppercase border-b-2 border-[#9e6f14]"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              <span>Sign In to Post</span>
-            </Link>
-          )}
-        </div>
-      </div>
+      {/* Cinematic Community Banner */}
+      <PageHeroBanner
+        scene="hero"
+        eyebrow={`Community Board · Role: ${role.replace('_', ' ').toUpperCase()}`}
+        title="Tabletop Player Forum"
+        description="Share army lists for feedback, ask community rules questions, and organize local games or tournaments."
+        actions={
+          <>
+            {isAdmin && (
+              <Link
+                href="/admin"
+                className="flex items-center space-x-1.5 px-3.5 py-2.5 rounded-md bg-black/60 hover:bg-black/80 text-slate-200 border border-white/20 font-mono text-xs font-bold uppercase backdrop-blur-md"
+              >
+                <Settings className="h-4 w-4 text-[#d99b26]" />
+                <span>Site Admin</span>
+              </Link>
+            )}
+            {isMemberOrHigher ? (
+              <button
+                onClick={() => setShowNewPost(true)}
+                className="flex items-center space-x-2 px-5 py-2.5 rounded-md bg-gradient-to-r from-[#d99b26] to-[#ebb74d] hover:brightness-110 text-[#110c07] font-mono font-black text-xs uppercase shadow-lg"
+              >
+                <Plus className="h-4 w-4" />
+                <span>New Discussion</span>
+              </button>
+            ) : (
+              <Link
+                href="/auth"
+                className="flex items-center space-x-2 px-5 py-2.5 rounded-md bg-gradient-to-r from-[#d99b26] to-[#ebb74d] hover:brightness-110 text-[#110c07] font-mono font-black text-xs uppercase shadow-lg"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                <span>Sign In to Post</span>
+              </Link>
+            )}
+          </>
+        }
+      />
 
       {/* Role Status Notice Bar */}
       {!isMemberOrHigher ? (

@@ -3,70 +3,80 @@
 @tailwind utilities;
 
 /* =====================================================
-   TABLETOP COMMAND — PHYSICAL WARGAMING TABLETOP THEME
-   Matte neoprene battlemat, machined gunmetal, burnished brass
+   TABLETOP COMMAND — AAA CINEMATIC BATTLEFRONT THEME
+   Dark atmospheric smoked-glass UI adapting to each game world.
+   Supports 'immersive' (default) and 'simple' visual modes.
    ===================================================== */
+
 :root {
-  --bg-primary: #111418;
-  --bg-surface: #181d23;
-  --bg-elevated: #202730;
-  --border-subtle: #2b3440;
-  --border-accent: #d99b26;
-  --text-primary: #ece9e2;
-  --text-muted: #9aa3ae;
-  --accent-main: #d99b26;
-  --accent-secondary: #3b9ec4;
+  --bg-primary: #080c12;
+  --bg-surface: rgba(13, 18, 26, 0.78);
+  --bg-surface-solid: #11161f;
+  --bg-elevated: rgba(20, 28, 39, 0.86);
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --border-accent: #38bdf8;
+  --text-primary: #f1f5f9;
+  --text-muted: #9aa7b8;
+  --accent-main: #38bdf8;
+  --accent-secondary: #d99b26;
+  --accent-glow: rgba(56, 189, 248, 0.22);
+  --world-vignette: #080c12;
 }
 
 /* =====================================================
-   STARCRAFT: TMG — TACTICAL BATTLEMAT & STEEL THEME
-   Grounded gunmetal, tactical olive/steel, burnished amber
+   STARCRAFT: TMG — KOPRULU SECTOR BATTLEFRONT
+   Deep obsidian-steel, cool atmospheric cyan & warm amber
    ===================================================== */
 html[data-game-theme='starcraft'] {
-  --bg-primary: #101418;
-  --bg-surface: #171c22;
-  --bg-elevated: #1e262e;
-  --border-subtle: #2c3743;
-  --border-accent: #d99b26;
-  --text-primary: #eceae4;
-  --text-muted: #93a0ad;
-  --accent-main: #d99b26;
-  --accent-secondary: #3b9ec4;
-}
-
-html[data-game-theme='starcraft'] body {
-  background-color: #101418;
-  /* Subtle neoprene battlemat 1-inch tabletop grid */
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(217, 155, 38, 0.06), transparent 60%),
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+  --bg-primary: #080c12;
+  --bg-surface: rgba(12, 18, 27, 0.76);
+  --bg-surface-solid: #111720;
+  --bg-elevated: rgba(18, 27, 39, 0.86);
+  --border-subtle: rgba(148, 210, 255, 0.14);
+  --border-strong: rgba(56, 189, 248, 0.35);
+  --border-accent: #38bdf8;
+  --text-primary: #f0f6fc;
+  --text-muted: #93a6bc;
+  --accent-main: #38bdf8;
+  --accent-secondary: #f5b335;
+  --accent-glow: rgba(56, 189, 248, 0.2);
+  --world-vignette: #080c12;
 }
 
 /* =====================================================
-   WARHAMMER 40,000 — IMPERIAL STRATEGIUM THEME
-   Grimdark parchment slate, brass & crimson wax
+   WARHAMMER 40,000 — GRIMDARK IMPERIAL BATTLEFRONT
+   Deep volcanic obsidian, smoked bronze glass & burnished gold
+   (Dark atmospheric grimdark — no white backgrounds)
    ===================================================== */
 html[data-game-theme='w40k'] {
-  --bg-primary: #120f0c;
-  --bg-surface: #1b1612;
-  --bg-elevated: #241d17;
-  --border-subtle: #3d3126;
-  --border-accent: #c89b3c;
-  --text-primary: #efe6d5;
-  --text-muted: #a89882;
-  --accent-main: #d4a338;
-  --accent-secondary: #b91c1c;
+  --bg-primary: #0b0806;
+  --bg-surface: rgba(20, 15, 11, 0.8);
+  --bg-surface-solid: #16110d;
+  --bg-elevated: rgba(31, 23, 16, 0.88);
+  --border-subtle: rgba(217, 165, 68, 0.18);
+  --border-strong: rgba(217, 165, 68, 0.42);
+  --border-accent: #d99b26;
+  --text-primary: #f5ede0;
+  --text-muted: #b0a08b;
+  --accent-main: #d99b26;
+  --accent-secondary: #dc2626;
+  --accent-glow: rgba(217, 155, 38, 0.22);
+  --world-vignette: #0b0806;
 }
 
-html[data-game-theme='w40k'] body {
-  background-color: #120f0c;
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(180, 83, 9, 0.10), transparent 55%),
-    linear-gradient(rgba(255, 235, 200, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 235, 200, 0.02) 1px, transparent 1px);
-  background-size: 100% 100%, 36px 36px, 36px 36px;
+/* World-Specific Display Typography */
+.world-display-title {
+  letter-spacing: -0.02em;
+}
+
+html[data-game-theme='w40k']:not([data-visual-mode='simple']) .world-display-title {
+  font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
+  letter-spacing: 0.03em;
+}
+
+html[data-game-theme='starcraft']:not([data-visual-mode='simple']) .world-display-title {
+  letter-spacing: -0.025em;
 }
 
 body {
@@ -74,28 +84,99 @@ body {
   background-color: var(--bg-primary);
   min-height: 100vh;
   font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+  transition: background-color 0.35s ease;
 }
 
-/* Tactile Tabletop Card & Field Manual Surfaces */
+/* =====================================================
+   SMOKED CINEMATIC GLASS SURFACES (Immersive Default)
+   ===================================================== */
 .sc-console,
-.tabletop-card {
+.tabletop-card,
+.cinematic-glass {
   background-color: var(--bg-surface);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 4px 16px rgba(0, 0, 0, 0.35);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
 .sc-console-active,
 .tabletop-card-active {
-  background-color: #1a2128;
-  border: 1px solid #3f5061;
+  background-color: var(--bg-elevated);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-strong);
   border-top: 2px solid var(--accent-main);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 6px 20px rgba(0, 0, 0, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 16px 40px rgba(0, 0, 0, 0.55);
 }
 
 .w40k-slate {
-  background-color: #1b1612;
-  border: 1px solid #4a3520;
-  box-shadow: inset 0 1px 0 rgba(212, 163, 56, 0.10), 0 4px 16px rgba(0, 0, 0, 0.45);
+  background-color: rgba(20, 15, 11, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(217, 165, 68, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(235, 183, 77, 0.12),
+    0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* Art-Backed Interactive Tiles */
+.cinematic-tile {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease;
+}
+
+.cinematic-tile:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.6), 0 0 24px var(--accent-glow);
+}
+
+/* =====================================================
+   SIMPLE MODE OVERRIDE (Clean Utility, High Contrast)
+   Strips backdrops, textures & blur for tournament halls
+   ===================================================== */
+html[data-visual-mode='simple'] {
+  --bg-primary: #101418;
+  --bg-surface: #161b22;
+  --bg-surface-solid: #161b22;
+  --bg-elevated: #1b222b;
+  --border-subtle: #2b3440;
+  --border-strong: #3d4a5a;
+  --world-vignette: #101418;
+}
+
+html[data-visual-mode='simple'] .sc-console,
+html[data-visual-mode='simple'] .tabletop-card,
+html[data-visual-mode='simple'] .sc-console-active,
+html[data-visual-mode='simple'] .tabletop-card-active,
+html[data-visual-mode='simple'] .w40k-slate,
+html[data-visual-mode='simple'] .cinematic-glass {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-color: #161b22;
+  border-color: #2b3440;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-visual-mode='simple'] .tabletop-card-active,
+html[data-visual-mode='simple'] .sc-console-active {
+  border-top: 2px solid var(--accent-main);
+}
+
+html[data-visual-mode='simple'] .cinematic-tile:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+html[data-visual-mode='simple'] .immersive-only {
+  display: none !important;
 }
 
 /* Custom Scrollbars */
@@ -109,8 +190,8 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-subtle);
-  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 3px;
 }
 
 ::-webkit-scrollbar-thumb:hover {

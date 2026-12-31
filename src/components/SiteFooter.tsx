@@ -80,7 +80,7 @@ export function SiteFooter() {
 
   return (
     <>
-      <footer className="border-t border-[#242c36] bg-[#101418]/90 py-5 px-4 sm:px-6 lg:px-8">
+      <footer className="relative z-10 border-t border-white/10 bg-black/55 backdrop-blur-md py-5 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-400">
           <div className="flex items-center space-x-2">
             <span className="font-bold text-slate-300">Tabletop Command</span>

@@ -14,6 +14,7 @@ import {
   getSiteSettings,
 } from '@/lib/storage';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import { isDemoPrivilegeEscalationAllowed } from '@/lib/supabase';
 import { generateSwissPairings } from '@/lib/swissEngine';
 import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
@@ -317,57 +318,48 @@ export default function TournamentsPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-8">
-      {/* Header + Location & Organizer Access Controls */}
-      <div className="sc-console rounded-md p-6 sm:p-8 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-mono font-bold text-amber-400 uppercase tracking-widest mb-1">
-            <Trophy className="h-4 w-4" />
-            <span>REGIONAL TOURNAMENTS &amp; SWISS ENGINE</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">Tournaments &amp; Live Walls</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Showing events targeted to your home location (<strong className="text-cyan-300">{userLocation}</strong>), plus interstate events you can travel for.{' '}
-            <Link href="/auth" className="text-cyan-400 underline">
-              Change Location
-            </Link>
-          </p>
-        </div>
-
-        {/* Organizer Access Gate */}
-        <div className="flex flex-wrap items-center gap-2">
-          {organizerStatus === 'approved' ? (
-            <button
-              onClick={() => setShowCreateModal(true)}
-              className="flex items-center space-x-2 px-5 py-2.5 rounded-sm bg-amber-500 hover:bg-amber-400 text-[#050a0e] font-mono font-black text-xs uppercase tracking-wider shadow-md"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Create Tournament</span>
-            </button>
-          ) : organizerStatus === 'pending' ? (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-3 py-2 rounded-sm bg-amber-950/50 text-amber-300 border border-amber-500/40 font-mono text-xs font-bold">
-                TO Access: Pending Review
-              </span>
-              {isDemoPrivilegeEscalationAllowed && (
-                <button
-                  onClick={handleApproveTODemo}
-                  className="px-3.5 py-2 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase"
-                >
-                  Demo: Approve TO Now
-                </button>
-              )}
-            </div>
-          ) : (
-            <button
-              onClick={() => setShowApplyModal(true)}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-sm bg-[#0b1824] hover:bg-[#132939] text-amber-300 border border-amber-500/50 font-mono font-bold text-xs uppercase"
-            >
-              <Lock className="h-4 w-4" />
-              <span>Apply for Tournament Editor Access (Free)</span>
-            </button>
-          )}
-        </div>
-      </div>
+      {/* Cinematic Tournaments Banner */}
+      <PageHeroBanner
+        scene="hero"
+        eyebrow={`Regional Tournaments & Swiss Engine · ${userLocation}`}
+        title="Tournaments & Live Walls"
+        description="Auto-provisioned round tables, live standings, and regional events targeted to your home area plus interstate opens."
+        actions={
+          <>
+            {organizerStatus === 'approved' ? (
+              <button
+                onClick={() => setShowCreateModal(true)}
+                className="flex items-center space-x-2 px-5 py-2.5 rounded-md bg-gradient-to-r from-[#d99b26] to-[#ebb74d] hover:brightness-110 text-[#110c07] font-mono font-black text-xs uppercase tracking-wider shadow-lg"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create Tournament</span>
+              </button>
+            ) : organizerStatus === 'pending' ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-3 py-2 rounded-md bg-black/60 text-amber-300 border border-amber-500/40 font-mono text-xs font-bold backdrop-blur-md">
+                  TO Access: Pending Review
+                </span>
+                {isDemoPrivilegeEscalationAllowed && (
+                  <button
+                    onClick={handleApproveTODemo}
+                    className="px-3.5 py-2 rounded-md bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase"
+                  >
+                    Demo: Approve TO Now
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowApplyModal(true)}
+                className="flex items-center space-x-2 px-4 py-2.5 rounded-md bg-black/60 hover:bg-black/80 text-amber-300 border border-amber-500/50 font-mono font-bold text-xs uppercase backdrop-blur-md"
+              >
+                <Lock className="h-4 w-4" />
+                <span>Apply for TO Access (Free)</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Filter Toggle */}
       <div className="flex items-center justify-between">

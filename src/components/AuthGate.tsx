@@ -17,11 +17,15 @@ import {
 } from '@/lib/storage';
 import {
   applyGameTheme,
+  applyVisualMode,
   getActiveGameSystem,
   getGameSystemDef,
+  getVisualMode,
   hasExplicitlyPickedGame,
   isValidGameSystem,
+  isValidVisualMode,
   setActiveGameSystem,
+  setVisualMode,
 } from '@/lib/gameSystems';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { UsernameSetupModal } from './UsernameSetupModal';
@@ -56,8 +60,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const hydratedGameForUserRef = React.useRef<string | null>(null);
 
   useEffect(() => {
-    // Ensure global theme matches the active game immediately on boot
+    // Ensure global theme & visual mode match preferences immediately on boot (Immersive default)
     applyGameTheme(getActiveGameSystem(getSiteSettings()));
+    applyVisualMode(getVisualMode());
   }, []);
 
   useEffect(() => {
@@ -100,12 +105,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             preferredGameSystem: isValidGameSystem(u.preferredGameSystem)
               ? u.preferredGameSystem
               : undefined,
+            visualMode: isValidVisualMode(u.visualMode) ? u.visualMode : 'immersive',
             role: u.role === 'admin' || u.role === 'moderator' ? u.role : 'member',
             tier: u.tier === 'pro' ? 'pro' : 'free',
             organizerStatus: u.isTo ? 'approved' : 'none',
           });
 
-          // Restore user's previously selected game workspace from Cloudflare D1 on login
+          // Restore user's previously selected game workspace & display mode from Cloudflare D1 on login
           if (hydratedGameForUserRef.current !== u.id) {
             hydratedGameForUserRef.current = u.id;
             if (isValidGameSystem(u.preferredGameSystem)) {
@@ -114,6 +120,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               // Carry guest game pick up to newly signed-in account
               const picked = getActiveGameSystem(getSiteSettings());
               setActiveGameSystem(picked, { syncCloud: true, markPicked: true });
+            }
+            if (isValidVisualMode(u.visualMode)) {
+              setVisualMode(u.visualMode, { syncCloud: false });
             }
           }
 

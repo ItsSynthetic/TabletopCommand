@@ -21,6 +21,7 @@ import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { StarCraftArmyCatalogPicker } from '@/components/starcraft/StarCraftArmyCatalogPicker';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
 import { AuthModal } from '@/components/AuthModal';
+import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
   Layers,
   Plus,
@@ -158,65 +159,60 @@ export default function MyArmiesPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8 space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 tabletop-card-active rounded-md p-6">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-mono font-bold text-[#d99b26] uppercase tracking-widest mb-1.5">
-            <Layers className="h-4 w-4" />
-            <span>Army Builder &amp; Saved Rosters</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-white">My Armies</h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Build, customize, and save your army lists so you can load them in one click when starting a match.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {!user && (
-            <button
-              onClick={() => setShowAuthModal(true)}
-              className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 border border-[#3a4654] text-xs font-mono font-bold uppercase"
-            >
-              <User className="h-4 w-4 text-[#d99b26]" />
-              <span>Sign In</span>
-            </button>
-          )}
-          <button
-            onClick={() => {
-              setEditingArmy(null);
-              setArmyNameInput('');
-              setMineralCapInput(1000);
-              setBuilderMode('starcraft_tmg');
-            }}
-            className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-sm font-mono font-black text-xs uppercase ${
-              activeGame === 'starcraft_tmg'
-                ? 'bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] border-b-2 border-[#9e6f14]'
-                : 'bg-[#202730] hover:bg-[#2a333f] text-cyan-300 border border-cyan-500/40'
-            }`}
-          >
-            <Plus className="h-4 w-4" />
-            <span>New StarCraft Army</span>
-          </button>
-          {w40kEnabled && (
+      {/* Cinematic Armory Banner */}
+      <PageHeroBanner
+        scene="armory"
+        eyebrow="Army Builder & Saved Rosters"
+        title="My Armies"
+        description="Build, validate, import, and save your army lists so you can load them in one tap inside any live match table."
+        actions={
+          <>
+            {!user && (
+              <button
+                onClick={() => setShowAuthModal(true)}
+                className="flex items-center space-x-1.5 px-4 py-2.5 rounded-md bg-black/60 hover:bg-black/80 text-slate-200 border border-white/20 text-xs font-mono font-bold uppercase backdrop-blur-md"
+              >
+                <User className="h-4 w-4 text-[#d99b26]" />
+                <span>Sign In</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 setEditingArmy(null);
                 setArmyNameInput('');
-                setW40kPointsCapInput(2000);
-                setBuilderMode('w40k_11e');
+                setMineralCapInput(1000);
+                setBuilderMode('starcraft_tmg');
               }}
-              className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-sm font-mono font-black text-xs uppercase ${
-                activeGame === 'w40k_11e'
-                  ? 'bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] border-b-2 border-[#9e6f14]'
-                  : 'bg-[#202730] hover:bg-[#2a333f] text-[#d99b26] border border-[#d99b26]/50'
+              className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-md font-mono font-black text-xs uppercase transition-all ${
+                activeGame === 'starcraft_tmg'
+                  ? 'bg-gradient-to-r from-cyan-400 to-sky-500 text-[#051018] shadow-lg'
+                  : 'bg-black/60 hover:bg-black/80 text-cyan-300 border border-cyan-400/40 backdrop-blur-md'
               }`}
             >
               <Plus className="h-4 w-4" />
-              <span>New 40k Army</span>
+              <span>New StarCraft Army</span>
             </button>
-          )}
-        </div>
-      </div>
+            {w40kEnabled && (
+              <button
+                onClick={() => {
+                  setEditingArmy(null);
+                  setArmyNameInput('');
+                  setW40kPointsCapInput(2000);
+                  setBuilderMode('w40k_11e');
+                }}
+                className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-md font-mono font-black text-xs uppercase transition-all ${
+                  activeGame === 'w40k_11e'
+                    ? 'bg-gradient-to-r from-[#d99b26] to-[#ebb74d] text-[#110c07] shadow-lg'
+                    : 'bg-black/60 hover:bg-black/80 text-[#f0be59] border border-[#d99b26]/50 backdrop-blur-md'
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+                <span>New 40k Army</span>
+              </button>
+            )}
+          </>
+        }
+      />
 
       {/* Active Army Builder View */}
       {builderMode !== 'none' && (

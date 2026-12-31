@@ -7,19 +7,16 @@ import {
   Shield,
   Radio,
   Swords,
-  Trophy,
-  Users,
   Sparkles,
   ArrowRight,
-  PlusCircle,
   QrCode,
   Clock,
-  CheckCircle2,
-  Zap,
   PlayCircle,
   Layers,
+  Crosshair,
+  SlidersHorizontal,
 } from 'lucide-react';
-import { GameSystem, DepthMode, MatchRoom, SavedArmy, StarCraftUnit } from '@/lib/types';
+import { GameSystem, DepthMode, MatchRoom, StarCraftUnit, VisualMode } from '@/lib/types';
 import {
   generateRandomRoomCode,
   saveMatch,
@@ -27,7 +24,6 @@ import {
   getActiveMatch,
   setActiveMatchRoomCode,
   getCurrentUser,
-  getSavedArmies,
   getSiteSettings,
 } from '@/lib/storage';
 import {
@@ -39,10 +35,13 @@ import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
 import {
   GAME_CHANGED_EVENT,
+  VISUAL_MODE_CHANGED_EVENT,
   applyGameTheme,
+  applyVisualMode,
   getActiveGameSystem,
   getEnabledGameSystems,
   getGameSystemDef,
+  getVisualMode,
   setActiveGameSystem,
 } from '@/lib/gameSystems';
 import { WelcomeShowcaseModal } from '@/components/WelcomeShowcaseModal';
@@ -51,23 +50,16 @@ import { GameSystemSwitcher } from '@/components/GameSystemSwitcher';
 export default function HomePage() {
   const router = useRouter();
   const [selectedSystem, setSelectedSystem] = useState<GameSystem>('starcraft_tmg');
+  const [visualMode, setVisualModeState] = useState<VisualMode>('immersive');
   const [enabledGames, setEnabledGames] = useState(() => getEnabledGameSystems(getSiteSettings()));
   const [recentFilter, setRecentFilter] = useState<'active_game' | 'all'>('all');
   const [depthMode, setDepthMode] = useState<DepthMode>('guided');
-  const [p1Name, setP1Name] = useState('Player 1');
-  const [p2Name, setP2Name] = useState('Player 2');
-  const [p1Faction, setP1Faction] = useState('Terran');
-  const [p2Faction, setP2Faction] = useState('Zerg');
-  const [savedArmies, setSavedArmies] = useState<SavedArmy[]>([]);
-  const [p1SavedArmyId, setP1SavedArmyId] = useState<string>('');
   const [showWelcome, setShowWelcome] = useState(false);
-  const [p2SavedArmyId, setP2SavedArmyId] = useState<string>('');
   const [roomCodeInput, setRoomCodeInput] = useState('');
   const [recentMatches, setRecentMatches] = useState<MatchRoom[]>([]);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
   const [isSignedIn, setIsSignedIn] = useState<boolean>(false);
 
-  // Dynamically switch global palette & theme based on selected game system
   useEffect(() => {
     applyGameTheme(selectedSystem);
   }, [selectedSystem]);
@@ -76,8 +68,11 @@ export default function HomePage() {
     const syncWorkspace = () => {
       const settings = getSiteSettings();
       const activeSys = getActiveGameSystem(settings);
+      const vMode = getVisualMode();
       setEnabledGames(getEnabledGameSystems(settings));
       setSelectedSystem(activeSys);
+      setVisualModeState(vMode);
+      applyVisualMode(vMode);
 
       const saved = getSavedMatches();
       setRecentMatches(
@@ -86,19 +81,16 @@ export default function HomePage() {
         )
       );
       setActiveMatch(getActiveMatch());
-      const user = getCurrentUser();
-      setIsSignedIn(Boolean(user));
-      if (user?.displayName) {
-        setP1Name(user.displayName);
-      }
-      setSavedArmies(getSavedArmies(activeSys));
+      setIsSignedIn(Boolean(getCurrentUser()));
     };
 
     syncWorkspace();
     window.addEventListener(GAME_CHANGED_EVENT, syncWorkspace);
+    window.addEventListener(VISUAL_MODE_CHANGED_EVENT, syncWorkspace);
     window.addEventListener('tabletop-settings-changed', syncWorkspace);
     return () => {
       window.removeEventListener(GAME_CHANGED_EVENT, syncWorkspace);
+      window.removeEventListener(VISUAL_MODE_CHANGED_EVENT, syncWorkspace);
       window.removeEventListener('tabletop-settings-changed', syncWorkspace);
     };
   }, []);
@@ -109,31 +101,25 @@ export default function HomePage() {
   };
 
   const activeGameDef = getGameSystemDef(selectedSystem);
-  const isAmberTheme = activeGameDef.accent === 'amber';
+  const is40k = selectedSystem === 'w40k_11e';
+  const isSimple = visualMode === 'simple';
+
   const filteredRecentMatches =
     recentFilter === 'all'
       ? recentMatches
       : recentMatches.filter((m) => m.gameSystem === selectedSystem);
 
-  // Create and launch new match (requires free account)
-  const handleCreateMatch = (e: React.FormEvent) => {
-    e.preventDefault();
+  const launchNewTable = (overrideMode?: DepthMode) => {
+    const chosenMode = overrideMode || depthMode;
     if (!getCurrentUser()) {
       router.push('/auth');
       return;
     }
-    if (depthMode === 'quick_log') {
+    if (chosenMode === 'quick_log') {
       router.push('/quick-log');
       return;
     }
     const code = generateRandomRoomCode(selectedSystem);
-
-    const is40k = selectedSystem === 'w40k_11e';
-
-    const p1Custom = savedArmies.find((a) => a.id === p1SavedArmyId);
-    const p2Custom = savedArmies.find((a) => a.id === p2SavedArmyId);
-
-    const p1ScArmy = SAMPLE_STARCRAFT_ARMIES.find((a) => a.faction === p1Faction) || SAMPLE_STARCRAFT_ARMIES[0];
     const currentUser = getCurrentUser();
     const hostName = currentUser?.username || currentUser?.displayName || 'Player 1';
 
@@ -148,10 +134,9 @@ export default function HomePage() {
       }));
 
     const initialP1Units: StarCraftUnit[] =
-      depthMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[0].units, 'p1');
-
+      chosenMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[0].units, 'p1');
     const initialP2Units: StarCraftUnit[] =
-      depthMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[2].units, 'p2');
+      chosenMode === 'guided' ? [] : cloneUnits(SAMPLE_STARCRAFT_ARMIES[2].units, 'p2');
 
     const newRoom: MatchRoom = {
       id: `match_${Date.now()}`,
@@ -159,8 +144,8 @@ export default function HomePage() {
       gameSystem: selectedSystem,
       status: 'in_progress',
       p1UserId: currentUser?.id,
-      depthModeP1: depthMode,
-      depthModeP2: depthMode,
+      depthModeP1: chosenMode,
+      depthModeP2: chosenMode,
       p1Name: hostName,
       p2Name: 'Waiting for Opponent...',
       p1Faction: is40k ? 'Adeptus Astartes' : 'Terran',
@@ -175,19 +160,14 @@ export default function HomePage() {
       maxRounds: 5,
       w40kState: is40k
         ? createInitialW40kState(
-            depthMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[0].units,
-            depthMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[1].units,
+            chosenMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[0].units,
+            chosenMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[1].units,
             2000,
-            depthMode !== 'guided'
+            chosenMode !== 'guided'
           )
         : undefined,
       starcraftState: !is40k
-        ? createInitialStarCraftState(
-            initialP1Units,
-            initialP2Units,
-            1000,
-            depthMode !== 'guided'
-          )
+        ? createInitialStarCraftState(initialP1Units, initialP2Units, 1000, chosenMode !== 'guided')
         : undefined,
       logs: [
         {
@@ -211,14 +191,17 @@ export default function HomePage() {
     router.push(`/match/${code}`);
   };
 
-  // Join match by code
+  const handleCreateMatch = (e: React.FormEvent) => {
+    e.preventDefault();
+    launchNewTable();
+  };
+
   const handleJoinMatch = (e: React.FormEvent) => {
     e.preventDefault();
     if (!roomCodeInput.trim()) return;
     router.push(`/match/${roomCodeInput.trim().toUpperCase()}`);
   };
 
-  // Instant Demo launcher
   const handleLaunchDemo = (system: GameSystem) => {
     const code = system === 'w40k_11e' ? 'WAAAGH-42' : 'ZERG-89';
     const demo = createDemoMatchRoom(code, system);
@@ -226,375 +209,583 @@ export default function HomePage() {
     router.push(`/match/${code}`);
   };
 
+  const primaryCtaClasses = is40k
+    ? 'bg-gradient-to-r from-[#d99b26] via-[#ebb74d] to-[#c98b18] hover:brightness-110 text-[#110c07] shadow-[0_8px_28px_rgba(217,155,38,0.35)]'
+    : 'bg-gradient-to-r from-cyan-400 via-sky-400 to-cyan-500 hover:brightness-110 text-[#051018] shadow-[0_8px_28px_rgba(56,189,248,0.32)]';
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 space-y-8">
+    <div className="space-y-8">
       <WelcomeShowcaseModal forceOpen={showWelcome} onCloseForce={() => setShowWelcome(false)} />
-      {/* Return to Active Game Banner */}
-      {activeMatch && (
-        <div className="tabletop-card rounded-md border-l-4 border-l-emerald-500 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center space-x-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-emerald-950/70 border border-emerald-600/50 text-emerald-400 shrink-0">
-              <PlayCircle className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400">
-                  Game In Progress
+
+      {/* =====================================================================
+          HERO STAGE: FULL-BLEED AAA CINEMATIC WORLD (Immersive) OR CLEAN SIMPLE
+         ===================================================================== */}
+      {!isSimple ? (
+        <section className="relative w-full overflow-hidden border-b border-white/10">
+          {/* Edge-to-Edge Painted World Vista */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            key={activeGameDef.artwork.heroBackdrop}
+            src={activeGameDef.artwork.heroBackdrop}
+            alt={activeGameDef.name}
+            className="absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-500"
+          />
+          {/* Rich Multi-Layer Obsidian Dissolve Vignette */}
+          <div
+            className="absolute inset-0"
+            style={{
+              background: is40k
+                ? 'linear-gradient(180deg, rgba(11,8,6,0.32) 0%, rgba(11,8,6,0.62) 55%, #0b0806 100%), linear-gradient(95deg, rgba(11,8,6,0.92) 0%, rgba(11,8,6,0.62) 50%, rgba(11,8,6,0.12) 100%)'
+                : 'linear-gradient(180deg, rgba(8,12,18,0.3) 0%, rgba(8,12,18,0.62) 55%, #080c12 100%), linear-gradient(95deg, rgba(8,12,18,0.92) 0%, rgba(8,12,18,0.58) 50%, rgba(8,12,18,0.12) 100%)',
+            }}
+          />
+
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-7 pb-10 sm:pt-10 sm:pb-14 space-y-6">
+            {/* Active Match Resume Pill (if game in progress) */}
+            {activeMatch && (
+              <div className="inline-flex flex-wrap items-center gap-3 rounded-lg bg-black/65 backdrop-blur-md border border-emerald-500/50 px-4 py-2.5 shadow-xl">
+                <span className="flex items-center space-x-2 text-xs font-mono font-bold text-emerald-300">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span>LIVE TABLE · {activeMatch.roomCode}</span>
                 </span>
-                <span className="font-mono text-xs font-black text-amber-300 bg-[#101418] px-2 py-0.5 rounded-sm border border-[#2c3743]">
-                  {activeMatch.roomCode}
+                <span className="text-xs text-slate-200 hidden sm:inline">
+                  {activeMatch.p1Name} vs {activeMatch.p2Name} (Rd {activeMatch.roundNumber})
                 </span>
+                <Link
+                  href={`/match/${activeMatch.roomCode}`}
+                  className="inline-flex items-center space-x-1.5 px-3 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-[#09120d] font-mono text-[11px] font-black uppercase"
+                >
+                  <span>Resume</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
               </div>
-              <h2 className="text-sm sm:text-base font-bold text-white mt-0.5">
-                {activeMatch.p1Name} ({activeMatch.p1Faction}) vs {activeMatch.p2Name} ({activeMatch.p2Faction})
-              </h2>
-              <p className="text-xs text-slate-400">
-                {activeMatch.gameSystem === 'w40k_11e' ? 'Warhammer 40,000' : 'StarCraft: TMG'} • Round{' '}
-                {activeMatch.roundNumber} of {activeMatch.maxRounds}
-              </p>
-            </div>
-          </div>
+            )}
 
-          <Link
-            href={`/match/${activeMatch.roomCode}`}
-            className="flex items-center space-x-2 px-5 py-2.5 rounded-sm bg-emerald-500 hover:bg-emerald-400 text-[#101418] font-mono font-black text-xs uppercase tracking-wider border-b-2 border-emerald-700 transition-colors"
-          >
-            <span>Return to Game</span>
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
-      )}
-
-      {/* Grounded Tabletop Header Banner (Adapts to Active Game System + Quick Switch) */}
-      <div className="tabletop-card-active rounded-md p-5 sm:p-7 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="max-w-2xl">
-            <div className="flex flex-wrap items-center gap-2 mb-2.5">
-              <div
-                className={`inline-flex items-center gap-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest border bg-[#12171d] ${
-                  isAmberTheme
-                    ? 'border-[#d99b26]/60 text-[#f0be59]'
-                    : 'border-cyan-500/50 text-[#6ec2e6]'
-                }`}
-              >
-                {selectedSystem === 'w40k_11e' ? (
-                  <Shield className="h-3.5 w-3.5 text-[#d99b26]" />
-                ) : (
-                  <Radio className="h-3.5 w-3.5 text-cyan-400" />
-                )}
-                <span>{activeGameDef.name}</span>
-                <span className="px-1.5 py-0.5 rounded-sm bg-[#d99b26] text-[#101418] text-[9px] font-black tracking-widest">
+            {/* Main World Display Title & Unified Command Dock */}
+            <div className="max-w-3xl space-y-4">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span
+                  className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${
+                    is40k
+                      ? 'border-[#d99b26]/50 text-[#f0c05a]'
+                      : 'border-cyan-400/50 text-cyan-300'
+                  }`}
+                >
+                  {is40k ? <Shield className="h-3.5 w-3.5" /> : <Radio className="h-3.5 w-3.5" />}
+                  <span>{activeGameDef.edition}</span>
+                </span>
+                <span className="px-2 py-0.5 rounded bg-[#d99b26] text-[#101418] font-mono text-[9px] font-black uppercase tracking-widest">
                   {activeGameDef.badgeText}
                 </span>
               </div>
 
-              <span className="text-[11px] font-mono text-slate-400">
-                {activeGameDef.edition}
-              </span>
-            </div>
+              <h1 className="world-display-title text-4xl sm:text-6xl font-black uppercase text-white leading-[0.98] drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+                {activeGameDef.name}
+              </h1>
 
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#eceae4] leading-tight">
-              Your {activeGameDef.name} Match Companion
-            </h1>
+              <p className="text-sm sm:text-base text-slate-200/90 max-w-xl leading-relaxed drop-shadow">
+                {activeGameDef.description}
+              </p>
 
-            <p className="mt-2 text-xs sm:text-sm text-[#9aa3ae] leading-relaxed">
-              {activeGameDef.description}
-            </p>
-          </div>
-
-          {/* Quick Demo Launch (Tailored to Active Game System) */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={() => setShowWelcome(true)}
-              className="flex items-center space-x-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] border border-[#d99b26]/50 px-3.5 py-2.5 text-xs font-mono font-bold uppercase tracking-wider transition-colors"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>Site Tour</span>
-            </button>
-
-            <button
-              onClick={() => handleLaunchDemo(selectedSystem)}
-              className={`flex items-center space-x-2 rounded-sm px-4 py-2.5 text-xs font-mono font-bold uppercase tracking-wider border transition-colors ${
-                isAmberTheme
-                  ? 'bg-[#2a2013] hover:bg-[#382a19] text-[#f0be59] border-[#d99b26]/60'
-                  : 'bg-[#122533] hover:bg-[#193345] text-[#eceae4] border-cyan-500/50'
-              }`}
-            >
-              <PlayCircle
-                className={`h-4 w-4 ${isAmberTheme ? 'text-[#d99b26]' : 'text-cyan-400'}`}
-              />
-              <span>{activeGameDef.demoLabel}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Fast Game Mode Strip (Scalable: pills up to 4 games, compact switcher for 5+) */}
-        {enabledGames.length > 1 && (
-          <div className="pt-3.5 border-t border-[#28313d] flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-400 mr-1">
-                Active Game:
-              </span>
-              {enabledGames.length <= 4 ? (
-                enabledGames.map((game) => {
-                  const isActive = game.id === selectedSystem;
-                  const gameAmber = game.accent === 'amber';
-                  return (
-                    <button
-                      key={game.id}
-                      type="button"
-                      onClick={() => handleSelectGame(game.id)}
-                      className={`inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-sm text-xs font-mono font-bold border transition-all ${
-                        isActive
-                          ? gameAmber
-                            ? 'bg-[#2a2117] text-[#f0be59] border-[#d99b26] shadow-sm'
-                            : 'bg-[#122533] text-[#6ec2e6] border-cyan-400 shadow-sm'
-                          : 'bg-[#14181e] text-slate-400 border-[#2b3440] hover:text-white hover:border-[#3c4857]'
-                      }`}
-                    >
-                      {game.id === 'w40k_11e' ? (
-                        <Shield className="h-3.5 w-3.5" />
-                      ) : (
-                        <Radio className="h-3.5 w-3.5" />
-                      )}
-                      <span>{game.name}</span>
-                    </button>
-                  );
-                })
-              ) : (
-                <GameSystemSwitcher
-                  variant="banner"
-                  value={selectedSystem}
-                  onChange={handleSelectGame}
-                />
-              )}
-            </div>
-            <span className="text-[11px] font-mono text-slate-500">
-              {isSignedIn
-                ? 'Synced to your account — your last game loads automatically on login.'
-                : 'Switch anytime from the top banner.'}
-            </span>
-          </div>
-        )}
-      </div>
-
-      {/* Main Operations Grid: Match Creation & Join */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Create Match Panel */}
-        <div
-          className={`lg:col-span-2 rounded-md p-6 transition-all duration-300 ${
-            selectedSystem === 'starcraft_tmg' ? 'sc-console' : 'w40k-slate'
-          }`}
-        >
-          <div className="flex items-center justify-between pb-4 border-b border-[var(--border-subtle)] mb-5">
-            <div className="flex items-center space-x-3">
-              <div
-                className={`flex h-9 w-9 items-center justify-center rounded-sm border ${
-                  selectedSystem === 'starcraft_tmg'
-                    ? 'bg-[#0b2330] border-cyan-500/40 text-cyan-400'
-                    : 'bg-[#24180c] border-amber-600/50 text-amber-400'
-                }`}
-              >
-                <Swords className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-sm font-mono font-black uppercase tracking-wider text-[var(--text-primary)]">
-                  Initialize New Tabletop Operation
-                </h2>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Instant room code, QR multi-device sync, and persistent match timer
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <form onSubmit={handleCreateMatch} className="space-y-5">
-            {/* 1. Compact Synced Game System Selector (Scales cleanly to 10+ games) */}
-            {enabledGames.length > 1 && (
-              <div>
-                <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
-                  Game System
-                </label>
-                <GameSystemSwitcher
-                  variant="panel"
-                  value={selectedSystem}
-                  onChange={handleSelectGame}
-                />
-              </div>
-            )}
-
-            {/* 2. Three UX Depth Modes */}
-            <div>
-              <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
-                Play Mode
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {[
-                  {
-                    id: 'guided',
-                    title: 'Guided Mode',
-                    badge: 'Recommended for new players',
-                    desc: activeGameDef.playModeSummary.guided,
-                  },
-                  {
-                    id: 'scorekeeper',
-                    title: 'Scorekeeper',
-                    badge: null,
-                    desc: activeGameDef.playModeSummary.scorekeeper,
-                  },
-                  {
-                    id: 'quick_log',
-                    title: 'Quick Log',
-                    badge: null,
-                    desc: 'Fast post-game result form directly into match history and club leaderboards.',
-                  },
-                ].map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => setDepthMode(mode.id as DepthMode)}
-                    className={`p-3.5 rounded-sm border text-left transition-all flex flex-col justify-between ${
-                      depthMode === mode.id
-                        ? 'border-[#d99b26] bg-[#202730] text-white shadow-sm ring-1 ring-[#d99b26]/40'
-                        : 'border-[#2b3440] bg-[#14181e] text-slate-400 hover:bg-[#1c222a] hover:border-[#3c4857]'
-                    }`}
-                  >
-                    <div>
-                      <span className="font-bold text-xs block text-white">{mode.title}</span>
-                      {mode.badge && (
-                        <span className="inline-block mt-1 px-1.5 py-0.5 rounded-sm bg-emerald-950/80 text-emerald-300 border border-emerald-600/50 text-[9px] font-mono font-bold uppercase tracking-wide">
-                          {mode.badge}
-                        </span>
-                      )}
-                      <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">{mode.desc}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Streamlined Table Setup Flow Note */}
-            <div className="rounded-sm bg-[#12171e] border border-[#2b3440] p-4 space-y-2.5 text-xs text-slate-300">
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#d99b26]">
-                  Fast Table Setup (No Pre-Form Required)
-                </span>
-                <Link href="/armies" className="font-mono text-[10px] text-slate-400 hover:text-[#d99b26] underline">
-                  Manage Saved Armies →
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
-                  <strong className="text-white block">1. Create Table</strong>
-                  <span className="text-slate-400">
-                    Your account joins Seat 1 automatically with a shareable Room Code.
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
-                  <strong className="text-white block">2. Opponent Joins</strong>
-                  <span className="text-slate-400">
-                    Player 2 joins Seat 2 on their phone (or play single-device). Host can remove wrong joins.
-                  </span>
-                </div>
-                <div className="p-2.5 rounded-sm bg-[#171d26] border border-[#28313d]">
-                  <strong className="text-white block">3. Map &amp; Armies</strong>
-                  <span className="text-slate-400">
-                    Choose map, terrain guide, factions, and load saved armies inside the table.
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Submit */}
-            <div className="pt-1">
-              {isSignedIn ? (
+              {/* Floating Unified Command Action Dock */}
+              <div className="flex flex-wrap items-center gap-3 pt-2">
                 <button
-                  type="submit"
-                  className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
+                  type="button"
+                  onClick={() => launchNewTable()}
+                  className={`inline-flex items-center space-x-2 px-6 py-3.5 rounded-md font-mono text-xs font-black uppercase tracking-widest transition-all ${primaryCtaClasses}`}
                 >
-                  <span>Create Table &amp; Get Room Code</span>
+                  <Swords className="h-4 w-4" />
+                  <span>
+                    {isSignedIn ? 'Create Match Table' : 'Create Free Account to Play'}
+                  </span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
-              ) : (
-                <Link
-                  href="/auth"
-                  className="w-full flex items-center justify-center space-x-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] py-3 text-xs font-mono font-black uppercase tracking-widest text-[#101418] border-b-2 border-[#9e6f14] transition-colors"
+
+                {/* Inline Smoked-Glass Room Join Bar */}
+                <form
+                  onSubmit={handleJoinMatch}
+                  className="flex items-center rounded-md bg-black/60 backdrop-blur-md border border-white/20 focus-within:border-[#d99b26] overflow-hidden shadow-lg"
                 >
-                  <span>Create Free Account to Start Match</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              )}
-            </div>
-          </form>
-        </div>
+                  <QrCode className="h-4 w-4 text-slate-400 ml-3 shrink-0" />
+                  <input
+                    type="text"
+                    value={roomCodeInput}
+                    onChange={(e) => setRoomCodeInput(e.target.value)}
+                    placeholder={is40k ? 'WAAAGH-42' : 'ZERG-89'}
+                    aria-label="Enter room code to join"
+                    className="w-32 sm:w-36 px-2.5 py-3 bg-transparent font-mono text-xs text-white placeholder-white/45 uppercase focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!roomCodeInput.trim()}
+                    className="px-4 py-3 bg-white/15 hover:bg-white/25 disabled:opacity-40 font-mono text-xs font-bold uppercase text-white transition-colors"
+                  >
+                    Join
+                  </button>
+                </form>
 
-        {/* Join Match by Room Code & Quick Log Shortcut */}
-        <div className="space-y-5">
-          {/* Join Panel */}
-          <div className="tabletop-card rounded-md p-5">
-            <div className="flex items-center space-x-3 mb-4">
-              <div className="flex h-9 w-9 items-center justify-center rounded-sm bg-[#202730] border border-[#3a4654] text-[#3b9ec4]">
-                <QrCode className="h-5 w-5" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-white">Join Live Match</h3>
-                <p className="text-xs text-slate-400">Enter opponent&apos;s Room Code</p>
+                <button
+                  type="button"
+                  onClick={() => handleLaunchDemo(selectedSystem)}
+                  className="inline-flex items-center space-x-2 px-4 py-3.5 rounded-md bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/20 hover:border-white/40 font-mono text-xs font-bold uppercase tracking-wider text-white transition-all"
+                >
+                  <PlayCircle
+                    className={`h-4 w-4 ${is40k ? 'text-[#f0c05a]' : 'text-cyan-300'}`}
+                  />
+                  <span>{activeGameDef.demoLabel}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowWelcome(true)}
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-3.5 rounded-md bg-white/[0.06] hover:bg-white/[0.12] backdrop-blur-md border border-white/15 font-mono text-xs font-bold uppercase text-slate-200 transition-colors"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#d99b26]" />
+                  <span>Tour</span>
+                </button>
               </div>
             </div>
 
-            <form onSubmit={handleJoinMatch} className="space-y-3">
-              <div>
-                <input
-                  type="text"
-                  placeholder="e.g. ZERG-89 or RAYNOR-42"
-                  value={roomCodeInput}
-                  onChange={(e) => setRoomCodeInput(e.target.value)}
-                  className="w-full rounded-sm border border-[#2c3743] bg-[#101418] px-3.5 py-2.5 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-[#d99b26] focus:outline-none"
-                />
+            {/* World Switcher Pill Strip floating cleanly at bottom of Hero */}
+            {enabledGames.length > 1 && (
+              <div className="pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-slate-300/80 mr-1">
+                    Select World:
+                  </span>
+                  {enabledGames.length <= 4 ? (
+                    enabledGames.map((game) => {
+                      const active = game.id === selectedSystem;
+                      const gAmber = game.accent === 'amber';
+                      return (
+                        <button
+                          key={game.id}
+                          type="button"
+                          onClick={() => handleSelectGame(game.id)}
+                          className={`inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-bold backdrop-blur-md border transition-all ${
+                            active
+                              ? gAmber
+                                ? 'bg-[#d99b26]/25 text-[#f7d281] border-[#d99b26]'
+                                : 'bg-cyan-500/25 text-cyan-200 border-cyan-400'
+                              : 'bg-black/45 text-slate-300 border-white/15 hover:bg-black/70 hover:text-white'
+                          }`}
+                        >
+                          {game.id === 'w40k_11e' ? (
+                            <Shield className="h-3.5 w-3.5" />
+                          ) : (
+                            <Radio className="h-3.5 w-3.5" />
+                          )}
+                          <span>{game.name}</span>
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <GameSystemSwitcher
+                      variant="banner"
+                      value={selectedSystem}
+                      onChange={handleSelectGame}
+                    />
+                  )}
+                </div>
+
+                <span className="text-[11px] font-mono text-slate-400">
+                  {isSignedIn
+                    ? 'Your active game & visual mode sync automatically across devices.'
+                    : 'Switch anytime from the top banner.'}
+                </span>
               </div>
-              <button
-                type="submit"
-                disabled={!roomCodeInput.trim()}
-                className="w-full py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] disabled:opacity-40 text-[#eceae4] text-xs font-mono font-bold uppercase border border-[#3a4654] transition-colors"
+            )}
+          </div>
+        </section>
+      ) : (
+        /* SIMPLE MODE: Compact High-Contrast Utility Header */
+        <div className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8 space-y-5">
+          {activeMatch && (
+            <div className="tabletop-card rounded-md border-l-4 border-l-emerald-500 p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-emerald-400">
+                  Game In Progress · {activeMatch.roomCode}
+                </span>
+                <h2 className="text-sm font-bold text-white">
+                  {activeMatch.p1Name} ({activeMatch.p1Faction}) vs {activeMatch.p2Name} ({activeMatch.p2Faction})
+                </h2>
+              </div>
+              <Link
+                href={`/match/${activeMatch.roomCode}`}
+                className="inline-flex items-center space-x-1.5 px-4 py-2 rounded bg-emerald-500 text-[#101418] font-mono text-xs font-black uppercase"
               >
-                Connect to Room
+                <span>Return to Game</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
+
+          <div className="tabletop-card-active rounded-md p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl">
+              <div className="font-mono text-[11px] font-bold uppercase tracking-widest text-[#d99b26] mb-1">
+                {activeGameDef.name} · {activeGameDef.edition} · OPEN BETA (SIMPLE MODE)
+              </div>
+              <h1 className="text-2xl font-black text-white">Tabletop Match Companion</h1>
+              <p className="text-xs text-slate-400 mt-1">{activeGameDef.description}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleLaunchDemo(selectedSystem)}
+                className="px-4 py-2.5 rounded bg-[#202730] border border-[#3a4654] text-xs font-mono font-bold text-white"
+              >
+                {activeGameDef.demoLabel}
               </button>
+              <button
+                type="button"
+                onClick={() => setShowWelcome(true)}
+                className="px-3.5 py-2.5 rounded bg-[#161b22] border border-[#2b3440] text-xs font-mono text-slate-300"
+              >
+                Tour
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MAIN CONTENT CONTAINER
+         ===================================================================== */}
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* ART-BACKED VISUAL EXPERIENCE TILES (Immersive Mode Only) */}
+        {!isSimple && (
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Tile 1: Guided Battle Assistant */}
+            <button
+              type="button"
+              onClick={() => {
+                setDepthMode('guided');
+                launchNewTable('guided');
+              }}
+              className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeGameDef.artwork.tableScene}
+                alt="Guided Battle Assistant"
+                className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/15" />
+              <div className="relative z-10 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`font-mono text-[10px] font-bold uppercase tracking-widest ${
+                      is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
+                    }`}
+                  >
+                    Recommended · Step-by-Step
+                  </span>
+                  <Crosshair className="h-4 w-4 text-white/70 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+                <h2 className="world-display-title text-lg font-black text-white uppercase">
+                  Guided Battle Assistant
+                </h2>
+                <p className="text-xs text-slate-300 line-clamp-2">
+                  {activeGameDef.playModeSummary.guided}
+                </p>
+              </div>
+            </button>
+
+            {/* Tile 2: Army Forge & Saved Lists */}
+            <Link
+              href="/armies"
+              className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeGameDef.artwork.armoryScene}
+                alt="Army Forge"
+                className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/15" />
+              <div className="relative z-10 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-300">
+                    Roster Forge · Cloud Synced
+                  </span>
+                  <Layers className="h-4 w-4 text-white/70 group-hover:translate-x-0.5 transition-transform" />
+                </div>
+                <h2 className="world-display-title text-lg font-black text-white uppercase">
+                  My Saved Armies
+                </h2>
+                <p className="text-xs text-slate-300 line-clamp-2">
+                  {is40k
+                    ? 'Build validated lists across 8+ factions, Custom Units & BattleScribe / JSON imports.'
+                    : 'Build validated Terran, Zerg & Protoss strike forces with instant 1-tap table load.'}
+                </p>
+              </div>
+            </Link>
+
+            {/* Tile 3: Fast Table Scorekeeper & Quick Log */}
+            <div className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activeGameDef.artwork.heroBackdrop}
+                alt="Scorekeeper & Quick Log"
+                className="absolute inset-0 h-full w-full object-cover object-right group-hover:scale-105 transition-transform duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/25" />
+              <div className="relative z-10 space-y-2">
+                <div>
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
+                    Veteran &amp; Club Play
+                  </span>
+                  <h2 className="world-display-title text-lg font-black text-white uppercase">
+                    Scorekeeper &amp; Quick Log
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => launchNewTable('scorekeeper')}
+                    className="px-3 py-1.5 rounded bg-white/15 hover:bg-white/25 backdrop-blur-md border border-white/20 font-mono text-[11px] font-bold uppercase text-white transition-colors"
+                  >
+                    Scorekeeper →
+                  </button>
+                  <Link
+                    href="/quick-log"
+                    className="px-3 py-1.5 rounded bg-black/60 hover:bg-black/80 backdrop-blur-md border border-white/15 font-mono text-[11px] font-bold uppercase text-slate-200 transition-colors"
+                  >
+                    30s Quick Log
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* INITIALIZE MATCH & TABLE SETUP PANEL */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div
+            className={`lg:col-span-2 rounded-xl p-6 transition-all ${
+              is40k ? 'w40k-slate' : 'sc-console'
+            }`}
+          >
+            <div className="flex items-center justify-between pb-4 border-b border-white/10 mb-5">
+              <div className="flex items-center space-x-3">
+                <div
+                  className={`flex h-9 w-9 items-center justify-center rounded-md border ${
+                    is40k
+                      ? 'bg-[#2a2013] border-[#d99b26]/50 text-[#f0c05a]'
+                      : 'bg-[#0e2230] border-cyan-400/40 text-cyan-300'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="world-display-title text-base font-black uppercase tracking-wider text-white">
+                    Configure &amp; Launch Table
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    Instant room code, 2-device anti-cheat sync, map setup guide &amp; chess clock
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleCreateMatch} className="space-y-5">
+              {enabledGames.length > 1 && (
+                <div>
+                  <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
+                    Game System
+                  </label>
+                  <GameSystemSwitcher
+                    variant="panel"
+                    value={selectedSystem}
+                    onChange={handleSelectGame}
+                  />
+                </div>
+              )}
+
+              {/* Play Mode Selector */}
+              <div>
+                <label className="block text-xs font-mono font-bold uppercase tracking-wider text-slate-300 mb-2">
+                  Play Mode
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      id: 'guided',
+                      title: 'Guided Mode',
+                      badge: 'Recommended',
+                      desc: activeGameDef.playModeSummary.guided,
+                    },
+                    {
+                      id: 'scorekeeper',
+                      title: 'Scorekeeper',
+                      badge: null,
+                      desc: activeGameDef.playModeSummary.scorekeeper,
+                    },
+                    {
+                      id: 'quick_log',
+                      title: 'Quick Log',
+                      badge: null,
+                      desc: 'Fast post-game result entry directly into match history and club leaderboards.',
+                    },
+                  ].map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => setDepthMode(mode.id as DepthMode)}
+                      className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
+                        depthMode === mode.id
+                          ? is40k
+                            ? 'border-[#d99b26] bg-[#d99b26]/10 text-white ring-1 ring-[#d99b26]/30'
+                            : 'border-cyan-400 bg-cyan-500/10 text-white ring-1 ring-cyan-400/30'
+                          : 'border-white/10 bg-black/30 text-slate-400 hover:bg-white/[0.05] hover:border-white/25'
+                      }`}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold text-xs text-white">{mode.title}</span>
+                          {mode.badge && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-600/40 text-[9px] font-mono font-bold uppercase">
+                              {mode.badge}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-slate-400 mt-1.5 leading-snug">{mode.desc}</p>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Compact 3-Step Table Flow Strip */}
+              <div className="rounded-lg bg-black/35 border border-white/10 p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
+                <div>
+                  <strong className="text-white font-mono">1. Create Table</strong>
+                  <p className="text-slate-400 mt-0.5">
+                    Auto-joins you to Seat 1 with a shareable Room Code &amp; QR.
+                  </p>
+                </div>
+                <div>
+                  <strong className="text-white font-mono">2. Opponent Joins</strong>
+                  <p className="text-slate-400 mt-0.5">
+                    Player 2 joins Seat 2 on their phone (or play single-device).
+                  </p>
+                </div>
+                <div>
+                  <strong className="text-white font-mono">3. Map &amp; Armies</strong>
+                  <p className="text-slate-400 mt-0.5">
+                    Pick deployment map, terrain guide &amp; saved armies inside the room.
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-1">
+                {isSignedIn ? (
+                  <button
+                    type="submit"
+                    className={`w-full flex items-center justify-center space-x-2 rounded-md py-3.5 text-xs font-mono font-black uppercase tracking-widest transition-all ${primaryCtaClasses}`}
+                  >
+                    <span>
+                      {depthMode === 'quick_log'
+                        ? 'Open 30-Second Quick Log'
+                        : `Launch ${activeGameDef.shortName} Table (${depthMode})`}
+                    </span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <Link
+                    href="/auth"
+                    className={`w-full flex items-center justify-center space-x-2 rounded-md py-3.5 text-xs font-mono font-black uppercase tracking-widest transition-all ${primaryCtaClasses}`}
+                  >
+                    <span>Create Free Account to Start Match</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
             </form>
           </div>
 
-          {/* Quick Post-Game Logger Card */}
-          <div className="tabletop-card rounded-md p-5">
-            <h3 className="text-sm font-bold text-white mb-1">Fast Post-Game Log</h3>
-            <p className="text-xs text-slate-400 mb-4">
-              Finished a game on the table? Record final VP and Match Points in under 30 seconds.
-            </p>
-            <Link
-              href="/quick-log"
-              className="flex items-center justify-center space-x-2 w-full py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-slate-200 text-xs font-mono font-bold uppercase border border-[#3a4654] transition-colors"
-            >
-              <span>Open Quick Log</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        </div>
-      </div>
+          {/* Right Column: Join Room + Quick Saved Armies Shortcut */}
+          <div className="space-y-5">
+            <div className="tabletop-card rounded-xl p-5">
+              <div className="flex items-center space-x-3 mb-4">
+                <div
+                  className={`flex h-9 w-9 items-center justify-center rounded-md border ${
+                    is40k
+                      ? 'bg-[#2a2013] border-[#d99b26]/40 text-[#f0c05a]'
+                      : 'bg-[#0e2230] border-cyan-400/40 text-cyan-300'
+                  }`}
+                >
+                  <QrCode className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Join Live Match</h3>
+                  <p className="text-xs text-slate-400">Connect on a second phone or tablet</p>
+                </div>
+              </div>
 
-      {/* Recent Matches & Active Sessions */}
-      <div className="tabletop-card rounded-md p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-[#2b3440]">
-          <div className="flex items-center space-x-2">
-            <Clock className="h-4 w-4 text-[#d99b26]" />
-            <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-200">
-              Recent Matches
-            </h2>
+              <form onSubmit={handleJoinMatch} className="space-y-3">
+                <input
+                  type="text"
+                  placeholder={is40k ? 'e.g. WAAAGH-42 or NECRON-17' : 'e.g. ZERG-89 or RAYNOR-42'}
+                  value={roomCodeInput}
+                  onChange={(e) => setRoomCodeInput(e.target.value)}
+                  className="w-full rounded-md border border-white/15 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-[#d99b26] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!roomCodeInput.trim()}
+                  className="w-full py-2.5 rounded-md bg-white/10 hover:bg-white/15 disabled:opacity-40 text-white text-xs font-mono font-bold uppercase border border-white/15 transition-colors"
+                >
+                  Connect to Room
+                </button>
+              </form>
+            </div>
+
+            <div className="tabletop-card rounded-xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-white">Army Forge &amp; Quick Log</h3>
+                <span className="font-mono text-[10px] text-slate-400 uppercase">
+                  {activeGameDef.shortName}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Pre-build validated rosters before game night, or log an offline tabletop match straight into Club Elo rankings.
+              </p>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <Link
+                  href="/armies"
+                  className="flex items-center justify-center space-x-1.5 py-2.5 rounded-md bg-white/10 hover:bg-white/15 text-slate-100 text-xs font-mono font-bold uppercase border border-white/15 transition-colors"
+                >
+                  <Layers className="h-3.5 w-3.5" />
+                  <span>Armies</span>
+                </Link>
+                <Link
+                  href="/quick-log"
+                  className="flex items-center justify-center space-x-1.5 py-2.5 rounded-md bg-white/5 hover:bg-white/10 text-slate-200 text-xs font-mono font-bold uppercase border border-white/10 transition-colors"
+                >
+                  <span>Quick Log</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
           </div>
-          <div className="flex items-center space-x-2">
-            <div className="flex items-center rounded-sm bg-[#101418] border border-[#2b3440] p-0.5 text-[10px] font-mono">
+        </section>
+
+        {/* RECENT MATCHES */}
+        <section className="tabletop-card rounded-xl p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-white/10">
+            <div className="flex items-center space-x-2">
+              <Clock className="h-4 w-4 text-[#d99b26]" />
+              <h2 className="text-sm font-mono font-bold uppercase tracking-wider text-slate-200">
+                Recent Matches
+              </h2>
+            </div>
+            <div className="flex items-center rounded-md bg-black/45 border border-white/10 p-0.5 text-[10px] font-mono">
               <button
                 type="button"
                 onClick={() => setRecentFilter('all')}
-                className={`px-2 py-0.5 rounded-sm font-bold ${
-                  recentFilter === 'all' ? 'bg-[#202730] text-white' : 'text-slate-400 hover:text-white'
+                className={`px-2.5 py-1 rounded font-bold ${
+                  recentFilter === 'all' ? 'bg-white/15 text-white' : 'text-slate-400 hover:text-white'
                 }`}
               >
                 All ({recentMatches.length})
@@ -602,9 +793,9 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setRecentFilter('active_game')}
-                className={`px-2 py-0.5 rounded-sm font-bold ${
+                className={`px-2.5 py-1 rounded font-bold ${
                   recentFilter === 'active_game'
-                    ? 'bg-[#202730] text-[#d99b26]'
+                    ? 'bg-white/15 text-[#f0c05a]'
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
@@ -612,51 +803,53 @@ export default function HomePage() {
               </button>
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-          {filteredRecentMatches.map((m) => (
-            <Link
-              key={m.roomCode}
-              href={`/match/${m.roomCode}`}
-              className="p-4 rounded-sm border border-[#2b3440] bg-[#14181e] hover:border-[#d99b26] transition-colors group"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <span className="font-mono text-xs font-bold text-amber-400 bg-tactical-950 px-2 py-0.5 rounded border border-tactical-800">
-                  {m.roomCode}
-                </span>
-                <span
-                  className={`text-[9px] font-bold px-2 py-0.5 rounded ${
-                    m.gameSystem === 'w40k_11e'
-                      ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                      : 'bg-cyan-950 text-cyan-300 border border-cyan-800'
-                  }`}
-                >
-                  {m.gameSystem === 'w40k_11e' ? '40k 11th' : 'SC: TMG'}
-                </span>
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white">{m.p1Name}</span>
-                  <span className="text-slate-400 text-[11px]">{m.p1Faction}</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredRecentMatches.map((m) => (
+              <Link
+                key={m.roomCode}
+                href={`/match/${m.roomCode}`}
+                className="p-4 rounded-lg border border-white/10 bg-black/35 hover:border-[#d99b26]/70 hover:bg-black/50 transition-all group"
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="font-mono text-xs font-bold text-amber-400 bg-black/60 px-2 py-0.5 rounded border border-white/10">
+                    {m.roomCode}
+                  </span>
+                  <span
+                    className={`text-[9px] font-bold px-2 py-0.5 rounded ${
+                      m.gameSystem === 'w40k_11e'
+                        ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60'
+                        : 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60'
+                    }`}
+                  >
+                    {m.gameSystem === 'w40k_11e' ? '40k 11th' : 'SC: TMG'}
+                  </span>
                 </div>
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-white">{m.p2Name}</span>
-                  <span className="text-slate-400 text-[11px]">{m.p2Faction}</span>
-                </div>
-              </div>
 
-              <div className="mt-3 pt-2 border-t border-tactical-800 flex items-center justify-between text-[11px] text-slate-400">
-                <span>Round {m.roundNumber} of {m.maxRounds}</span>
-                <span className="text-amber-400 group-hover:translate-x-1 transition-transform flex items-center space-x-1">
-                  <span>Resume</span>
-                  <ArrowRight className="h-3 w-3" />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white">{m.p1Name}</span>
+                    <span className="text-slate-400 text-[11px]">{m.p1Faction}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold text-white">{m.p2Name}</span>
+                    <span className="text-slate-400 text-[11px]">{m.p2Faction}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 pt-2 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
+                  <span>
+                    Round {m.roundNumber} of {m.maxRounds}
+                  </span>
+                  <span className="text-[#f0c05a] group-hover:translate-x-1 transition-transform flex items-center space-x-1 font-semibold">
+                    <span>Resume</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
       </div>
     </div>
   );
