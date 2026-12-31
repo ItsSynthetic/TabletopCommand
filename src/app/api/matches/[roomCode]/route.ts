@@ -4,11 +4,13 @@ import {
   getAuthEnv,
   getCookieFromRequest,
   isOwnerAdminEmail,
+  randomHex,
   SESSION_COOKIE_NAME,
   SessionPayload,
   verifySessionToken,
 } from '@/lib/cfAuth';
-import { MatchRoom, PlayerIndex } from '@/lib/types';
+import { Club, MatchRoom, PlayerIndex, Tournament } from '@/lib/types';
+import { calculateOWP, calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -607,6 +609,163 @@ export async function PUT(
     )
       .bind(nextVersion, JSON.stringify(sanitizedRoom), now, roomCode)
       .run();
+
+    // =========================================================================
+    // POST-MATCH AUTOMATION: History, Auto Tournament Standings & Club Elo
+    // =========================================================================
+    const justCompleted = prevRoom.status !== 'completed' && sanitizedRoom.status === 'completed';
+    if (justCompleted) {
+      const p1Vp = sanitizedRoom.starcraftState?.p1Vp ?? 0;
+      const p2Vp = sanitizedRoom.starcraftState?.p2Vp ?? 0;
+
+      // 1. Save match snapshot to both players' cloud Match History
+      const participantUserIds = Array.from(
+        new Set([existing.p1_user_id, existing.p2_user_id].filter(Boolean) as string[])
+      );
+      for (const uid of participantUserIds) {
+        try {
+          await env.DB.prepare(
+            'INSERT INTO user_match_history (id, room_code, user_id, game_system, p1_name, p2_name, p1_faction, p2_faction, p1_vp, p2_vp, status, data_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, room_code) DO UPDATE SET p1_vp = excluded.p1_vp, p2_vp = excluded.p2_vp, status = excluded.status, data_json = excluded.data_json, updated_at = excluded.updated_at'
+          )
+            .bind(
+              `hist_${randomHex(10)}`,
+              roomCode,
+              uid,
+              sanitizedRoom.gameSystem || 'starcraft_tmg',
+              sanitizedRoom.p1Name || 'Player 1',
+              sanitizedRoom.p2Name || 'Player 2',
+              sanitizedRoom.p1Faction || '',
+              sanitizedRoom.p2Faction || '',
+              p1Vp,
+              p2Vp,
+              'completed',
+              JSON.stringify(sanitizedRoom),
+              now
+            )
+            .run();
+        } catch {
+          // non-blocking
+        }
+      }
+
+      // 2. Auto-submit verified Tournament Result into Swiss Pairings & Standings
+      if (sanitizedRoom.tournamentId) {
+        try {
+          const tRow = await env.DB.prepare('SELECT data_json FROM tournaments WHERE id = ? LIMIT 1')
+            .bind(sanitizedRoom.tournamentId)
+            .first<{ data_json: string }>();
+          if (tRow?.data_json) {
+            const tournament = JSON.parse(tRow.data_json) as Tournament;
+            const pairing = tournament.pairings.find(
+              (p) => p.matchRoomCode?.toUpperCase() === roomCode && p.status !== 'confirmed'
+            );
+            if (pairing && pairing.player2) {
+              const winnerId =
+                p1Vp > p2Vp ? pairing.player1.id : p2Vp > p1Vp ? pairing.player2.id : '';
+              pairing.p1Vp = p1Vp;
+              pairing.p2Vp = p2Vp;
+              pairing.winnerId = winnerId;
+              pairing.status = 'confirmed';
+
+              const part1 = tournament.participants.find((pt) => pt.id === pairing.player1.id);
+              const part2 = tournament.participants.find((pt) => pt.id === pairing.player2?.id);
+              const mp = calculateStarCraftMatchPoints(p1Vp, p2Vp);
+
+              if (part1) {
+                part1.totalVp += p1Vp;
+                part1.matchPoints += mp.p1Mp;
+                if (winnerId === part1.id) {
+                  part1.wins += 1;
+                  part1.tournamentPoints += 3;
+                } else if (winnerId === '') {
+                  part1.draws += 1;
+                  part1.tournamentPoints += 1;
+                } else {
+                  part1.losses += 1;
+                }
+              }
+              if (part2) {
+                part2.totalVp += p2Vp;
+                part2.matchPoints += mp.p2Mp;
+                if (winnerId === part2.id) {
+                  part2.wins += 1;
+                  part2.tournamentPoints += 3;
+                } else if (winnerId === '') {
+                  part2.draws += 1;
+                  part2.tournamentPoints += 1;
+                } else {
+                  part2.losses += 1;
+                }
+              }
+
+              tournament.participants.forEach((pt) => {
+                pt.opponentsWinRate = calculateOWP(pt, tournament.participants, tournament.pairings);
+              });
+
+              await env.DB.prepare(
+                'UPDATE tournaments SET data_json = ?, updated_at = ? WHERE id = ?'
+              )
+                .bind(JSON.stringify(tournament), now, tournament.id)
+                .run();
+            }
+          }
+        } catch (err) {
+          console.error('[auto-tournament-submit]', err);
+        }
+      }
+
+      // 3. Auto-update shared Club Elo ratings when both players belong to a D1 club
+      try {
+        const clubRows = await env.DB.prepare('SELECT id, data_json FROM clubs LIMIT 50').all<{
+          id: string;
+          data_json: string;
+        }>();
+        const p1Lower = (sanitizedRoom.p1Name || '').trim().toLowerCase();
+        const p2Lower = (sanitizedRoom.p2Name || '').trim().toLowerCase();
+        for (const cr of clubRows.results || []) {
+          const club = JSON.parse(cr.data_json) as Club;
+          const m1 = club.members.find((m) => m.name.trim().toLowerCase() === p1Lower);
+          const m2 = club.members.find((m) => m.name.trim().toLowerCase() === p2Lower);
+          if (m1 && m2 && m1.id !== m2.id) {
+            const is40k = sanitizedRoom.gameSystem === 'w40k_11e';
+            const r1 = is40k ? m1.w40kRating : m1.starcraftRating;
+            const r2 = is40k ? m2.w40kRating : m2.starcraftRating;
+            const e1 = 1 / (1 + Math.pow(10, (r2 - r1) / 400));
+            const s1 = p1Vp > p2Vp ? 1 : p2Vp > p1Vp ? 0 : 0.5;
+            const delta = Math.round(24 * (s1 - e1));
+            if (is40k) {
+              m1.w40kRating = Math.max(800, r1 + delta);
+              m2.w40kRating = Math.max(800, r2 - delta);
+              m1.w40kStats.played += 1;
+              m2.w40kStats.played += 1;
+              if (s1 === 1) m1.w40kStats.wins += 1;
+              if (s1 === 0) m2.w40kStats.wins += 1;
+              m1.w40kStats.winRate = Math.round((m1.w40kStats.wins / m1.w40kStats.played) * 100);
+              m2.w40kStats.winRate = Math.round((m2.w40kStats.wins / m2.w40kStats.played) * 100);
+            } else {
+              m1.starcraftRating = Math.max(800, r1 + delta);
+              m2.starcraftRating = Math.max(800, r2 - delta);
+              m1.starcraftStats.played += 1;
+              m2.starcraftStats.played += 1;
+              if (s1 === 1) m1.starcraftStats.wins += 1;
+              if (s1 === 0) m2.starcraftStats.wins += 1;
+              m1.starcraftStats.winRate = Math.round(
+                (m1.starcraftStats.wins / m1.starcraftStats.played) * 100
+              );
+              m2.starcraftStats.winRate = Math.round(
+                (m2.starcraftStats.wins / m2.starcraftStats.played) * 100
+              );
+            }
+            club.matchHistoryCount = (club.matchHistoryCount || 0) + 1;
+            await env.DB.prepare('UPDATE clubs SET data_json = ?, updated_at = ? WHERE id = ?')
+              .bind(JSON.stringify(club), now, club.id)
+              .run();
+          }
+        }
+      } catch (err) {
+        console.error('[auto-club-elo]', err);
+      }
+    }
 
     return NextResponse.json({
       ok: true,

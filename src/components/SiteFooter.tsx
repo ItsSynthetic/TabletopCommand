@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MessageSquarePlus, X, CheckCircle2, Send } from 'lucide-react';
+import { MessageSquarePlus, X, CheckCircle2, Send, Download } from 'lucide-react';
 import { getCurrentUser } from '@/lib/storage';
 
 export function SiteFooter() {
@@ -14,6 +14,27 @@ export function SiteFooter() {
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try {
+      await installPrompt.userChoice;
+    } catch {
+      // ignore
+    }
+    setInstallPrompt(null);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +89,16 @@ export function SiteFooter() {
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
+            {installPrompt && (
+              <button
+                type="button"
+                onClick={handleInstallApp}
+                className="inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-bold transition-colors"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Install App</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

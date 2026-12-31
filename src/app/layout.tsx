@@ -8,12 +8,17 @@ import { SiteFooter } from '@/components/SiteFooter';
 export const metadata: Metadata = {
   title: 'Tabletop Command | Wargaming Companion, Rules Referee & Tournament Engine',
   description:
-    'Production-grade tabletop companion and rules referee for Warhammer 40,000 (11th Ed) and StarCraft Tabletop Miniatures Game (TMG). Powered by grounded Gemini 2.5 Flash AI.',
+    'Production-grade tabletop companion and rules referee for StarCraft: Tabletop Miniatures Game (TMG).',
   manifest: '/manifest.json',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'TabletopCmd',
+  },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#080c14',
+  themeColor: '#101418',
   width: 'device-width',
   initialScale: 1,
 };

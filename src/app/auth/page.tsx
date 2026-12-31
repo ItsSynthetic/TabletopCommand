@@ -63,6 +63,10 @@ export default function AuthAccountPage() {
   const [notice, setNotice] = useState('');
   const [authLoading, setAuthLoading] = useState<string | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [showForgotForm, setShowForgotForm] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [newResetPassword, setNewResetPassword] = useState('');
   const [oauthProviders, setOauthProviders] = useState<{
     google: boolean;
     apple: boolean;
@@ -99,6 +103,10 @@ export default function AuthAccountPage() {
       const nextParam = params.get('next');
       if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
         sessionStorage.setItem('tabletop_auth_next', nextParam);
+      }
+      const resetParam = params.get('reset');
+      if (resetParam && resetParam.length >= 16) {
+        setResetToken(resetParam);
       }
       const errParam = params.get('error');
       if (errParam) {
@@ -202,6 +210,59 @@ export default function AuthAccountPage() {
       redirectAfterAuth();
     } catch {
       setAuthError('Could not reach the authentication server. Please try again.');
+    } finally {
+      setAuthLoading(null);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setNotice('');
+    setAuthLoading('forgot');
+    try {
+      const res = await fetch('/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: forgotEmail.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || 'Could not request password reset.');
+        return;
+      }
+      setNotice(data.message || 'Password reset request received.');
+      setShowForgotForm(false);
+    } catch {
+      setAuthError('Network error while requesting password reset.');
+    } finally {
+      setAuthLoading(null);
+    }
+  };
+
+  const handleCompleteResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetToken) return;
+    setAuthError(null);
+    setNotice('');
+    setAuthLoading('reset');
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: resetToken, newPassword: newResetPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || 'Could not reset password.');
+        return;
+      }
+      setNotice(data.message || 'Password updated! Please sign in.');
+      setResetToken(null);
+      setNewResetPassword('');
+      setMode('signin');
+    } catch {
+      setAuthError('Network error while resetting password.');
     } finally {
       setAuthLoading(null);
     }
@@ -476,7 +537,79 @@ export default function AuthAccountPage() {
               >
                 {mode === 'signup' ? 'Create Free Account' : 'Sign In'}
               </button>
+
+              {mode === 'signin' && !resetToken && (
+                <div className="text-right">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowForgotForm((v) => !v);
+                      setForgotEmail(email);
+                    }}
+                    className="text-[11px] font-mono text-slate-400 hover:text-cyan-300 underline"
+                  >
+                    {showForgotForm ? 'Cancel Password Reset' : 'Forgot password?'}
+                  </button>
+                </div>
+              )}
             </form>
+
+            {/* Inline Forgot Password Form */}
+            {showForgotForm && !resetToken && (
+              <form
+                onSubmit={handleForgotPassword}
+                className="p-4 rounded-sm bg-[#0b1824] border border-[#1d3d52] space-y-2.5"
+              >
+                <span className="font-mono text-[10px] font-bold uppercase text-amber-300 block">
+                  Reset Email Account Password
+                </span>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="Enter your account email..."
+                    className="flex-1 rounded-sm border border-[#1d3d52] bg-[#050a0e] px-3 py-2 text-xs text-white focus:border-cyan-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={authLoading !== null}
+                    className="px-4 py-2 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-xs font-black uppercase disabled:opacity-60"
+                  >
+                    {authLoading === 'forgot' ? 'Sending...' : 'Request Reset'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Complete Password Reset Form (?reset=token) */}
+            {resetToken && (
+              <form
+                onSubmit={handleCompleteResetPassword}
+                className="p-4 rounded-sm bg-[#161b22] border border-[#d99b26]/60 space-y-3"
+              >
+                <span className="font-mono text-[10px] font-bold uppercase text-[#d99b26] block">
+                  Set Your New Password
+                </span>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newResetPassword}
+                  onChange={(e) => setNewResetPassword(e.target.value)}
+                  placeholder="Enter new password (min 8 characters)..."
+                  className="w-full rounded-sm border border-[#323d4b] bg-[#101418] px-3 py-2 text-xs text-white focus:border-[#d99b26] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={authLoading !== null}
+                  className="w-full py-2.5 rounded-sm bg-[#d99b26] hover:bg-[#e5a935] text-[#101418] font-mono text-xs font-black uppercase disabled:opacity-60"
+                >
+                  {authLoading === 'reset' ? 'Updating Password...' : 'Save New Password'}
+                </button>
+              </form>
+            )}
           </div>
 
           {/* Tier Comparison Card (5 cols) */}

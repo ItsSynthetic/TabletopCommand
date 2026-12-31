@@ -24,6 +24,7 @@ import {
 } from '@/lib/starcraftEngine';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { StarCraftPreGameSetup } from './StarCraftPreGameSetup';
+import { BattleReportCard } from './BattleReportCard';
 import {
   StarCraftActionResolver,
   PendingActionType,
@@ -103,69 +104,21 @@ export function StarCraftGuidedMode({
     );
   }
 
-  // If match is completed, show the Victory & Match Summary Screen!
+  // If match is completed, show the Shareable Post-Game Battle Report Card!
   if (state.matchCompleted) {
-    const mp = calculateStarCraftMatchPoints(state.p1Vp, state.p2Vp);
-    const winnerText =
-      state.p1Vp > state.p2Vp
-        ? `${p1Name} (${p1Faction}) Wins!`
-        : state.p2Vp > state.p1Vp
-        ? `${p2Name} (${p2Faction}) Wins!`
-        : 'Match Ended in a Draw!';
-
     return (
-      <div className="rounded-3xl border border-amber-500/40 bg-gradient-to-br from-tactical-950 via-tactical-900 to-tactical-950 p-6 sm:p-10 shadow-2xl text-center space-y-6">
-        <div className="flex justify-center">
-          <div className="h-16 w-16 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/20">
-            <Trophy className="h-8 w-8" />
-          </div>
-        </div>
-
-        <div>
-          <span className="text-xs font-mono font-bold uppercase tracking-widest text-amber-400">
-            Match Completed • {state.mapConfig?.mapName || 'Koprulu Sector'} ({state.mineralCap} M)
-          </span>
-          <h2 className="text-2xl sm:text-3xl font-black text-white mt-1">{winnerText}</h2>
-          <p className="text-xs text-slate-400 mt-1">
-            Final scores and StarCraft Match Points (MP) / Tournament Points (TP) have been recorded.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl mx-auto">
-          <div className="p-4 rounded-2xl bg-tactical-900 border border-cyan-500/40 space-y-1">
-            <span className="text-xs font-bold text-white block">{p1Name}</span>
-            <span className="text-[11px] text-cyan-400 block">{p1Faction}</span>
-            <div className="font-mono text-3xl font-black text-cyan-400 pt-1">{state.p1Vp} VP</div>
-            <div className="text-xs font-mono text-slate-300">
-              {mp.p1Mp} MP • {mp.p1Tp} TP • Surviving Supply: {calculateTotalActiveSupply(state.p1Units)}
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-tactical-900 border border-purple-500/40 space-y-1">
-            <span className="text-xs font-bold text-white block">{p2Name}</span>
-            <span className="text-[11px] text-purple-400 block">{p2Faction}</span>
-            <div className="font-mono text-3xl font-black text-purple-400 pt-1">{state.p2Vp} VP</div>
-            <div className="text-xs font-mono text-slate-300">
-              {mp.p2Mp} MP • {mp.p2Tp} TP • Surviving Supply: {calculateTotalActiveSupply(state.p2Units)}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-4 border-t border-tactical-800">
-          <Link
-            href="/"
-            className="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-tactical-950 font-black text-xs shadow-lg shadow-amber-500/20"
-          >
-            Return to Command Hub
-          </Link>
-          <button
-            onClick={() => onUpdateState({ ...state, matchCompleted: false }, 'Reopened match.')}
-            className="px-5 py-3 rounded-xl bg-tactical-900 hover:bg-tactical-800 text-slate-300 text-xs font-bold border border-tactical-700"
-          >
-            Reopen Match
-          </button>
-        </div>
-      </div>
+      <BattleReportCard
+        state={state}
+        p1Name={p1Name}
+        p2Name={p2Name}
+        p1Faction={p1Faction}
+        p2Faction={p2Faction}
+        onReopen={
+          !lockedSeat
+            ? () => onUpdateState({ ...state, matchCompleted: false }, 'Reopened match.')
+            : undefined
+        }
+      />
     );
   }
 
@@ -631,8 +584,49 @@ export function StarCraftGuidedMode({
     }
   };
 
-  // Resolve Round End Scoring (includes optional Mission/Secondary Bonus VPs & explicit Victory Conditions)
-  const handleScoreRound = () => {
+  // Resolve Round End Scoring (includes optional Mission/Secondary Bonus VPs, Dual-Confirm in 2-Device PvP & explicit Victory Conditions)
+  const handleScoreRound = (approvedBonusP1?: number, approvedBonusP2?: number) => {
+    const effectiveBonusP1 = approvedBonusP1 !== undefined ? approvedBonusP1 : bonusP1Vp;
+    const effectiveBonusP2 = approvedBonusP2 !== undefined ? approvedBonusP2 : bonusP2Vp;
+
+    // In 2-Device PvP mode, require opponent confirmation before locking round VPs
+    if (lockedSeat) {
+      const existingProposal = state.roundScoreProposal;
+      const opponentAlreadyProposed =
+        existingProposal &&
+        existingProposal.round === state.activeRound &&
+        existingProposal.proposedBy !== lockedSeat;
+
+      if (!opponentAlreadyProposed) {
+        const pendingP1ObjVp = state.objectives
+          .filter((o) => o.controlledBy === 1)
+          .reduce((s, o) => s + o.vpValue, 0);
+        const pendingP2ObjVp = state.objectives
+          .filter((o) => o.controlledBy === 2)
+          .reduce((s, o) => s + o.vpValue, 0);
+        const proposerName = lockedSeat === 1 ? p1Name : p2Name;
+
+        commitState(
+          {
+            ...state,
+            roundScoreProposal: {
+              round: state.activeRound,
+              proposedBy: lockedSeat,
+              proposedByName: proposerName,
+              p1VpDelta: pendingP1ObjVp + effectiveBonusP1,
+              p2VpDelta: pendingP2ObjVp + effectiveBonusP2,
+              bonusP1Vp: effectiveBonusP1,
+              bonusP2Vp: effectiveBonusP2,
+            },
+          },
+          `${proposerName} proposed Round ${state.activeRound} VPs (${p1Name} +${pendingP1ObjVp + effectiveBonusP1}, ${p2Name} +${pendingP2ObjVp + effectiveBonusP2}). Waiting for opponent to agree.`,
+          `Round ${state.activeRound} VP proposal sent to opponent.`,
+          `Waiting for opponent to click Agree & Lock Round VPs.`
+        );
+        return;
+      }
+    }
+
     const res = resolveStarCraftRoundEnd(state);
     const p1AliveModels = res.newState.p1Units.reduce((s, u) => s + u.modelCount, 0);
     const p2AliveModels = res.newState.p2Units.reduce((s, u) => s + u.modelCount, 0);
@@ -641,8 +635,8 @@ export function StarCraftGuidedMode({
     const isWipeout = p1AliveModels === 0 || p2AliveModels === 0;
     const shouldEndMatch = res.newState.matchCompleted || reachedFinalRound || isWipeout;
 
-    const finalP1Vp = res.newState.p1Vp + bonusP1Vp;
-    const finalP2Vp = res.newState.p2Vp + bonusP2Vp;
+    const finalP1Vp = res.newState.p1Vp + effectiveBonusP1;
+    const finalP2Vp = res.newState.p2Vp + effectiveBonusP2;
     const mp = calculateStarCraftMatchPoints(finalP1Vp, finalP2Vp);
 
     const next: StarCraftGameState = {
@@ -652,14 +646,15 @@ export function StarCraftGuidedMode({
       p1MatchPoints: mp.p1Mp,
       p2MatchPoints: mp.p2Mp,
       matchCompleted: shouldEndMatch,
+      roundScoreProposal: null,
       currentGuidedStep: 'select_unit' as GuidedWorkflowStep,
       activeUnitId: undefined,
       actionsTakenCount: 0,
     };
 
     const bonusNote =
-      bonusP1Vp > 0 || bonusP2Vp > 0
-        ? ` (Includes Mission Bonus VP: ${p1Name} +${bonusP1Vp}, ${p2Name} +${bonusP2Vp})`
+      effectiveBonusP1 > 0 || effectiveBonusP2 > 0
+        ? ` (Includes Mission Bonus VP: ${p1Name} +${effectiveBonusP1}, ${p2Name} +${effectiveBonusP2})`
         : '';
 
     setBonusP1Vp(0);
@@ -816,7 +811,7 @@ export function StarCraftGuidedMode({
 
             {roundReadyToScore ? (
               <button
-                onClick={handleScoreRound}
+                onClick={() => handleScoreRound()}
                 className="flex items-center space-x-1.5 px-4 py-1.5 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] text-xs font-mono font-black uppercase tracking-wider shadow-md"
               >
                 <span>
@@ -1106,9 +1101,44 @@ export function StarCraftGuidedMode({
       {/* ======================================================== */}
       {/* STEP-BY-STEP GUIDED INSTRUCTION CARD                    */}
       {/* ======================================================== */}
-      <div className="sc-console-active rounded-md p-5 space-y-4">
-        {/* Visual 4-Step Activation Progress Stepper */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pb-3 border-b border-[#183446]">
+      {(() => {
+        const isWaitingForOpponentTurn = Boolean(
+          lockedSeat && currentStep !== 'round_scoring' && state.activeActivationPlayer !== lockedSeat
+        );
+        return (
+          <>
+            {isWaitingForOpponentTurn && (
+              <div className="tabletop-card-active rounded-md p-4 border-l-4 border-l-sky-400 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center space-x-3">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-400 animate-pulse shrink-0" />
+                  <div>
+                    <span className="font-mono text-[10px] font-black uppercase tracking-widest text-sky-300 block">
+                      2-DEVICE TURN LOCK · WATCHING LIVE
+                    </span>
+                    <p className="text-xs sm:text-sm font-bold text-white">
+                      {activePlayerName}&apos;s Activation — controls unlock automatically when turn passes to you.
+                    </p>
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-sm bg-[#101418] border border-[#2b3440] font-mono text-[10px] text-slate-300 uppercase">
+                  Seat {lockedSeat} Standby
+                </span>
+              </div>
+            )}
+          </>
+        );
+      })()}
+
+      <div
+        className={`sc-console-active rounded-md p-5 space-y-4 ${
+          lockedSeat && currentStep !== 'round_scoring' && state.activeActivationPlayer !== lockedSeat
+            ? 'opacity-65 pointer-events-none select-none'
+            : ''
+        }`}
+      >
+        {/* Visual 4-Step Activation Progress Stepper + Quick 1-Tap Undo */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#183446]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 flex-1">
           {[
             { id: 'select_unit', num: 1, label: 'Select Squad' },
             { id: 'action_1', num: 2, label: 'Action 1' },
@@ -1138,6 +1168,18 @@ export function StarCraftGuidedMode({
               </div>
             );
           })}
+          </div>
+          {undoStack.length > 0 && (
+            <button
+              type="button"
+              onClick={handleUndo}
+              title="Undo the last action (great for accidental mobile taps)"
+              className="flex items-center space-x-1 px-2.5 py-1.5 rounded-sm bg-[#1a180d] hover:bg-[#292412] text-amber-300 border border-amber-500/40 font-mono text-[10px] font-bold uppercase shrink-0"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span>Undo ({undoStack.length})</span>
+            </button>
+          )}
         </div>
         {/* STEP A: SELECT READY SQUAD */}
         {currentStep === 'select_unit' && (
@@ -1223,7 +1265,7 @@ export function StarCraftGuidedMode({
                 </span>
                 {roundReadyToScore ? (
                   <button
-                    onClick={handleScoreRound}
+                    onClick={() => handleScoreRound()}
                     className="flex items-center space-x-2 px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-tactical-950 font-black text-xs"
                   >
                     <span>
@@ -1896,13 +1938,83 @@ export function StarCraftGuidedMode({
                 </div>
               </div>
 
+              {/* 2-Device PvP Dual-Confirm Round VP Proposal Banner */}
+              {lockedSeat &&
+                state.roundScoreProposal &&
+                state.roundScoreProposal.round === state.activeRound && (
+                  <div className="p-4 rounded-sm bg-amber-950/40 border border-amber-500/50 flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5 text-xs">
+                      <span className="font-mono text-[10px] font-black uppercase tracking-widest text-amber-300 block">
+                        DUAL-CONFIRM ROUND {state.activeRound} SCORE
+                      </span>
+                      <p className="text-white font-bold">
+                        {state.roundScoreProposal.proposedByName} proposed: {p1Name} +
+                        {state.roundScoreProposal.p1VpDelta} VP · {p2Name} +
+                        {state.roundScoreProposal.p2VpDelta} VP
+                      </p>
+                      <p className="text-[11px] text-slate-300">
+                        {state.roundScoreProposal.proposedBy === lockedSeat
+                          ? 'Waiting for your opponent to approve on their device...'
+                          : 'Review the Objective Supply counts above, then tap Agree & Lock Score or adjust.'}
+                      </p>
+                    </div>
+                    {state.roundScoreProposal.proposedBy !== lockedSeat ? (
+                      <div className="flex items-center space-x-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleScoreRound(
+                              state.roundScoreProposal?.bonusP1Vp ?? 0,
+                              state.roundScoreProposal?.bonusP2Vp ?? 0
+                            )
+                          }
+                          className="flex items-center space-x-1.5 px-4 py-2 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono text-xs font-black uppercase"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>Agree &amp; Lock VPs</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            commitState(
+                              { ...state, roundScoreProposal: null },
+                              'Round VP proposal cleared for adjustment.'
+                            )
+                          }
+                          className="px-3 py-2 rounded-sm bg-[#241216] hover:bg-[#361a20] text-rose-300 border border-rose-500/40 font-mono text-xs font-bold uppercase"
+                        >
+                          Adjust
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          commitState(
+                            { ...state, roundScoreProposal: null },
+                            'Cancelled Round VP proposal.'
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-sm bg-[#202730] text-slate-300 border border-[#3a4654] font-mono text-[11px] uppercase"
+                      >
+                        Edit Proposal
+                      </button>
+                    )}
+                  </div>
+                )}
+
               <div className="flex justify-end pt-3 border-t border-tactical-800">
                 <button
-                  onClick={handleScoreRound}
+                  onClick={() => handleScoreRound()}
                   className="flex items-center space-x-2 px-8 py-3 rounded-sm bg-[#38f288] hover:bg-emerald-300 text-[#050a0e] font-mono font-black text-xs uppercase tracking-wider shadow-lg transition-all"
                 >
                   <span>
-                    {willEndMatch
+                    {lockedSeat
+                      ? state.roundScoreProposal?.round === state.activeRound &&
+                        state.roundScoreProposal.proposedBy !== lockedSeat
+                        ? `Agree & Lock Round ${state.activeRound} VPs`
+                        : `Propose Round ${state.activeRound} VPs for Opponent Approval`
+                      : willEndMatch
                       ? `Lock Final Score & Conclude Match`
                       : `Confirm +Apply VPs & Start Round ${state.activeRound + 1}`}
                   </span>

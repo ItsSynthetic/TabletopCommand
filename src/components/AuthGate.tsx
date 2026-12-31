@@ -11,6 +11,8 @@ import {
   hydrateArmiesFromCloud,
   hydrateCommunityFromCloud,
   hydrateTournamentsFromCloud,
+  hydrateClubsFromCloud,
+  hydrateMatchHistoryFromCloud,
 } from '@/lib/storage';
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { UsernameSetupModal } from './UsernameSetupModal';
@@ -86,10 +88,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           });
           window.dispatchEvent(new Event('tabletop-settings-changed'));
           setIsSignedIn(true);
-          // Sync user's armies, shared community threads & shared tournaments from D1
+          // Sync user's armies, clubs, match history, community threads & tournaments from D1
           hydrateArmiesFromCloud();
           hydrateCommunityFromCloud();
           hydrateTournamentsFromCloud();
+          hydrateClubsFromCloud();
+          hydrateMatchHistoryFromCloud();
           if (u.usernameSet === false) {
             setNeedsUsernameSetup(true);
             setInitialRealName(u.realName || null);

@@ -237,6 +237,16 @@ export interface StarCraftGameState {
   surgeUsedThisActivation?: boolean;
   // Persistent board tokens, AoE hazards, barriers & multi-turn effects
   activeBoardEffects?: ActiveBoardEffect[];
+  // 2-Device PvP Dual-Confirm End-of-Round VP Proposal
+  roundScoreProposal?: {
+    round: number;
+    proposedBy: PlayerIndex;
+    proposedByName: string;
+    p1VpDelta: number;
+    p2VpDelta: number;
+    bonusP1Vp: number;
+    bonusP2Vp: number;
+  } | null;
 }
 
 // ==========================================

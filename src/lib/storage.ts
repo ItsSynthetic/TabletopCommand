@@ -176,6 +176,15 @@ export function saveMatch(match: MatchRoom): void {
               : null,
         }),
       }).catch(() => {});
+
+      if (match.status === 'completed') {
+        fetch('/api/history', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ match: updatedMatch }),
+        }).catch(() => {});
+      }
     }
   }
 }
@@ -225,6 +234,59 @@ export function getSavedClubs(): Club[] {
 export function saveClubs(clubs: Club[]): void {
   if (!isClient) return;
   localStorage.setItem(CLUBS_KEY, JSON.stringify(clubs));
+  for (const club of clubs) {
+    fetch('/api/clubs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ club }),
+    }).catch(() => {});
+  }
+}
+
+export async function hydrateClubsFromCloud(): Promise<Club[]> {
+  if (!isClient) return SAMPLE_CLUBS;
+  try {
+    const res = await fetch('/api/clubs', { credentials: 'include' });
+    if (!res.ok) return getSavedClubs();
+    const data = await res.json();
+    if (Array.isArray(data.clubs) && data.clubs.length > 0) {
+      const byId = new Map<string, Club>();
+      for (const s of SAMPLE_CLUBS) byId.set(s.id, s);
+      for (const c of data.clubs as Club[]) byId.set(c.id, c);
+      const merged = Array.from(byId.values());
+      localStorage.setItem(CLUBS_KEY, JSON.stringify(merged));
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local
+  }
+  return getSavedClubs();
+}
+
+export async function hydrateMatchHistoryFromCloud(): Promise<Record<string, MatchRoom>> {
+  if (!isClient) return {};
+  try {
+    const res = await fetch('/api/history', { credentials: 'include' });
+    if (!res.ok) return getSavedMatches();
+    const data = await res.json();
+    if (Array.isArray(data.matches) && data.matches.length > 0) {
+      const existing = getSavedMatches();
+      const merged: Record<string, MatchRoom> = { ...existing };
+      for (const m of data.matches as MatchRoom[]) {
+        if (m.roomCode) {
+          merged[m.roomCode.toUpperCase().trim()] = m;
+        }
+      }
+      saveAllMatches(merged);
+      window.dispatchEvent(new Event('tabletop-settings-changed'));
+      return merged;
+    }
+  } catch {
+    // fallback to local
+  }
+  return getSavedMatches();
 }
 
 // Tournaments Storage

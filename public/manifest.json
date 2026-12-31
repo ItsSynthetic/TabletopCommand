@@ -1,14 +1,22 @@
 {
   "name": "Tabletop Command",
   "short_name": "TabletopCmd",
-  "description": "Dual-system tabletop wargaming companion, rules referee, and tournament engine.",
+  "description": "StarCraft: TMG tabletop companion, guided combat resolver, AI rules referee, and Swiss tournament engine.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#080c14",
-  "theme_color": "#080c14",
+  "orientation": "portrait-primary",
+  "background_color": "#101418",
+  "theme_color": "#101418",
   "icons": [
     {
       "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/logo.svg",
       "sizes": "any",
       "type": "image/svg+xml"
     }

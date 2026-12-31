@@ -44,6 +44,7 @@ import {
   CheckCircle2,
   Copy,
   AlertTriangle,
+  Sun,
 } from 'lucide-react';
 
 export default function MatchRoomPage() {
@@ -71,7 +72,59 @@ export default function MatchRoomPage() {
   const [canKickSeat2, setCanKickSeat2] = useState(false);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [wakeLockActive, setWakeLockActive] = useState(false);
+  const wakeLockSentinelRef = React.useRef<any>(null);
   const latestVersionRef = React.useRef<number>(0);
+
+  // Screen Wake Lock: keeps phone/tablet screen awake at the game table
+  const toggleWakeLock = async () => {
+    if (wakeLockActive) {
+      try {
+        await wakeLockSentinelRef.current?.release();
+      } catch {
+        // ignore
+      }
+      wakeLockSentinelRef.current = null;
+      setWakeLockActive(false);
+      return;
+    }
+    try {
+      const nav = navigator as any;
+      if (!nav?.wakeLock?.request) {
+        setSyncNotice('Screen Wake Lock is not supported by this browser.');
+        setTimeout(() => setSyncNotice(null), 3500);
+        return;
+      }
+      wakeLockSentinelRef.current = await nav.wakeLock.request('screen');
+      setWakeLockActive(true);
+      wakeLockSentinelRef.current.addEventListener?.('release', () => {
+        setWakeLockActive(false);
+      });
+    } catch {
+      setSyncNotice('Could not lock screen awake right now.');
+      setTimeout(() => setSyncNotice(null), 3500);
+    }
+  };
+
+  useEffect(() => {
+    const onVisibility = async () => {
+      if (document.visibilityState === 'visible' && wakeLockActive) {
+        try {
+          const nav = navigator as any;
+          if (nav?.wakeLock?.request) {
+            wakeLockSentinelRef.current = await nav.wakeLock.request('screen');
+          }
+        } catch {
+          // ignore
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      wakeLockSentinelRef.current?.release?.().catch?.(() => {});
+    };
+  }, [wakeLockActive]);
 
   const applySyncMeta = (data: any) => {
     setMySeat(data.mySeat || 'single_device');
@@ -627,6 +680,20 @@ export default function MatchRoomPage() {
           >
             <Swords className="h-4 w-4" />
             <span className="hidden md:inline">VS Screen</span>
+          </button>
+
+          {/* Screen Wake Lock Toggle (Keep Phone Awake at the Table) */}
+          <button
+            onClick={toggleWakeLock}
+            className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-sm text-xs font-mono font-bold border transition-colors ${
+              wakeLockActive
+                ? 'bg-emerald-950/70 text-emerald-300 border-emerald-500/60'
+                : 'bg-[#161b22] hover:bg-[#202730] text-slate-300 border-[#323d4b]'
+            }`}
+            title="Prevent your phone or tablet screen from sleeping during the match"
+          >
+            <Sun className={`h-3.5 w-3.5 ${wakeLockActive ? 'text-emerald-400' : 'text-[#d99b26]'}`} />
+            <span className="hidden lg:inline">{wakeLockActive ? 'Screen Awake' : 'Keep Awake'}</span>
           </button>
 
           {/* Map & Terrain Setup Guide Button */}
