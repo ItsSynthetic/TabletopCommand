@@ -84,8 +84,11 @@ export function SiteFooter() {
         <div className="mx-auto max-w-7xl flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono text-slate-400">
           <div className="flex items-center space-x-2">
             <span className="font-bold text-slate-300">Tabletop Command</span>
+            <span className="px-1.5 py-0.5 rounded-sm bg-[#d99b26] text-[#101418] text-[9px] font-black uppercase">
+              BETA
+            </span>
             <span>·</span>
-            <span>StarCraft: TMG Open Beta</span>
+            <span>SC:TMG &amp; Warhammer 40,000 Open Beta</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">

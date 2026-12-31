@@ -51,6 +51,16 @@ const TABLETOP_DOMAIN_KEYWORDS = [
   'ability', 'abilities', 'weapon', 'weapons', 'keyword', 'keywords', 'buff', 'debuff',
   'status', 'expire', 'end of round', 'start of round', 'deploy', 'deployment', 'setup',
   'coherency', 'engagement', 'base', 'base-to-base', 'reroll', 're-roll', 'modifier',
+  'battle-shock', 'battleshock', 'leadership', 'oc', 'objective control', 'invuln', 'invulnerable',
+  'fnp', 'feel no pain', 'lethal hits', 'sustained hits', 'devastating wounds', 'mortal wounds',
+  'torrent', 'twin-linked', 'anti-', 'melta', 'rapid fire', 'heavy', 'assault', 'pistol',
+  'hazardous', 'indirect fire', 'precision', 'lance', 'ignores cover', 'fights first',
+  'pile in', 'consolidate', 'heroic intervention', 'rapid ingress', 'strategic reserves',
+  'detachment', 'enhancement', 'warlord', 'epic hero', 'battleline', 'dedicated transport',
+  'primary', 'secondary', 'tactical', 'fixed', 'gambit', 'pariah', 'crucible', 'dawn of war',
+  'hammer and anvil', 'search and destroy', 'tipping point', 'ruins', 'footprint', 'towering',
+  'astartes', 'space marines', 'necrons', 'orks', 'tyranids', 'aeldari', 'eldar', 'chaos',
+  'astra militarum', 'guard', 'tau', 't\'au', 'oath of moment', 'reanimation', 'waaagh', 'synapse',
 ];
 
 function sanitizeText(val: unknown, maxLen: number): string {
@@ -78,7 +88,7 @@ function validateGameTopic(
     return {
       allowed: false,
       reason:
-        'Please ask a rules or gameplay question about StarCraft: TMG (e.g. units, abilities, AoE tokens, Surge, Shields, Supply, terrain, or scoring).',
+        'Please ask a rules or gameplay question about StarCraft: TMG or Warhammer 40,000 (e.g. units, weapons, keywords, abilities, cover, Battle-shock, Surge, Shields, Supply, or scoring).',
     };
   }
 

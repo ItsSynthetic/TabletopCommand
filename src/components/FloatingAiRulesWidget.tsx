@@ -56,6 +56,7 @@ export function FloatingAiRulesWidget() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RefereeAnswer | null>(null);
   const [quota, setQuota] = useState<QuotaInfo | null>(null);
+  const [manualSystem, setManualSystem] = useState<GameSystem | null>(null);
 
   const syncUserAndMatch = useCallback(() => {
     setUser(getCurrentUser());
@@ -90,7 +91,7 @@ export function FloatingAiRulesWidget() {
     return null;
   }
 
-  const gameSystem: GameSystem = activeMatch?.gameSystem || 'starcraft_tmg';
+  const gameSystem: GameSystem = manualSystem || activeMatch?.gameSystem || 'starcraft_tmg';
   const gameLabel =
     gameSystem === 'w40k_11e' ? 'Warhammer 40k (11th)' : 'StarCraft: TMG';
   const quickPrompts = gameSystem === 'w40k_11e' ? W40K_QUICK_PROMPTS : SC_QUICK_PROMPTS;
@@ -226,6 +227,40 @@ export function FloatingAiRulesWidget() {
 
           {/* Body */}
           <div className="p-4 overflow-y-auto space-y-3.5 flex-1">
+            {/* System Switcher Pill */}
+            <div className="flex items-center justify-between gap-2 p-1 rounded-sm bg-[#11151b] border border-[#28313d]">
+              <button
+                type="button"
+                onClick={() => {
+                  setManualSystem('starcraft_tmg');
+                  setResult(null);
+                  setError(null);
+                }}
+                className={`flex-1 py-1 rounded-sm font-mono text-[10px] font-bold uppercase transition-colors ${
+                  gameSystem === 'starcraft_tmg'
+                    ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                StarCraft: TMG
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualSystem('w40k_11e');
+                  setResult(null);
+                  setError(null);
+                }}
+                className={`flex-1 py-1 rounded-sm font-mono text-[10px] font-bold uppercase transition-colors ${
+                  gameSystem === 'w40k_11e'
+                    ? 'bg-[#d99b26]/25 text-[#d99b26] border border-[#d99b26]/50'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Warhammer 40k
+              </button>
+            </div>
+
             {/* Scope Notice */}
             <div className="flex items-start space-x-2 p-2.5 rounded-sm bg-[#11151b] border border-[#28313d] text-[11px] text-slate-400">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-400 shrink-0 mt-0.5" />

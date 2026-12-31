@@ -86,8 +86,11 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
               <span className="font-mono text-xs font-black uppercase tracking-widest text-white">
                 Tabletop Command
               </span>
+              <span className="px-2 py-0.5 rounded-sm bg-[#d99b26] font-mono text-[10px] font-black uppercase text-[#101418]">
+                OPEN BETA
+              </span>
               <span className="px-2 py-0.5 rounded-sm bg-[#d99b26]/20 border border-[#d99b26]/50 font-mono text-[10px] font-bold uppercase text-[#d99b26]">
-                StarCraft: TMG Open Beta
+                StarCraft: TMG &amp; Warhammer 40k
               </span>
             </div>
           </div>

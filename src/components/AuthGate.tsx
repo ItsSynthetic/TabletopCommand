@@ -17,7 +17,7 @@ import {
 import { Lock, PlayCircle, UserPlus, CheckCircle2 } from 'lucide-react';
 import { UsernameSetupModal } from './UsernameSetupModal';
 
-const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC'];
+const PUBLIC_DEMO_ROOM_CODES = ['ZERG-89', 'DEMO-SC', 'WAAAGH-42', 'DEMO-40K'];
 
 function isPublicPath(pathname: string | null): boolean {
   if (!pathname) return true;

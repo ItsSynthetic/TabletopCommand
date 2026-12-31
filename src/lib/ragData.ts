@@ -75,6 +75,53 @@ INFANTRY, BEASTS, and FLY models can move through the walls of Ruins freely.
 MONSTERS and VEHICLES cannot move through Ruin walls unless they possess the TOWERING keyword or Titanic abilities, and cannot end a move overlapping walls.`,
     keywords: ['terrain', 'ruins', 'line of sight', 'los', 'obscuring', 'infantry', 'vehicles', 'towering'],
   },
+  {
+    id: 'w40k_core_cover_saves_invuln',
+    gameSystem: 'w40k_11e',
+    sourceDocument: 'Warhammer 40k 11th Edition Core Rules',
+    sectionTitle: 'Saving Throws - Benefit of Cover, AP 0, Invulnerable & Feel No Pain',
+    pageNumber: 22,
+    content: `Benefit of Cover adds +1 to Armour Saving throws against ranged attacks.
+IMPORTANT AP 0 EXCEPTION: Models with a Save characteristic of 3+ or better CANNOT have the Benefit of Cover against attacks with an Armour Penetration (AP) characteristic of 0.
+Invulnerable Saves (e.g. 4++): Never modified by Armour Penetration (AP) and never gain Benefit of Cover. Choose either the modified Armour Save or Invulnerable Save, whichever is better.
+Feel No Pain (e.g. 5+++): After an attack deals damage (including Mortal Wounds and Devastating Wounds), roll one D6 for each point of damage lost; each roll meeting or beating the FNP value ignores that point of damage.`,
+    keywords: ['cover', 'benefit of cover', 'ap 0', 'save', 'saving throw', 'invulnerable', 'invuln', 'fnp', 'feel no pain', 'mortal wounds'],
+  },
+  {
+    id: 'w40k_core_weapon_keywords',
+    gameSystem: 'w40k_11e',
+    sourceDocument: 'Warhammer 40k 11th Edition Core Rules',
+    sectionTitle: 'Weapon Abilities - Lethal Hits, Sustained Hits, Devastating Wounds & Blast',
+    pageNumber: 25,
+    content: `[LETHAL HITS]: Unmodified Hit rolls of 6 (Critical Hits) automatically wound the target (no Wound roll needed; target still gets normal/invuln saves).
+[SUSTAINED HITS X]: Each Critical Hit (unmodified 6) scores X additional hits. (Note: if combined with Lethal Hits, the original Critical Hit auto-wounds while the extra Sustained Hits still roll to wound.)
+[DEVASTATING WOUNDS]: Unmodified Wound rolls of 6 (Critical Wounds) inflict damage that cannot be saved by Armour OR Invulnerable saves (only Feel No Pain applies). Unlike standard Mortal Wounds, excess Devastating Wounds damage does NOT spill over to other models.
+[BLAST]: Add +1 to the Attacks characteristic for every 5 models in the target unit (rounded down). Cannot be fired into Engagement Range of friendly units.
+[TORRENT]: Attacks automatically hit (no Hit roll required; cannot trigger Critical Hit abilities like Lethal or Sustained Hits).`,
+    keywords: ['lethal hits', 'sustained hits', 'devastating wounds', 'blast', 'torrent', 'critical hit', 'critical wound', 'weapon keywords'],
+  },
+  {
+    id: 'w40k_core_overwatch_reserves',
+    gameSystem: 'w40k_11e',
+    sourceDocument: 'Warhammer 40k 11th Edition Core Rules',
+    sectionTitle: 'Core Stratagems - Fire Overwatch & Strategic Reserves / Deep Strike',
+    pageNumber: 42,
+    content: `Fire Overwatch (1 CP): Used once per turn in your opponent's Movement or Charge phase, right after an enemy unit is set up or starts/ends a Normal, Advance, Fall Back, or Charge move within 24" of one of your eligible units. Your unit shoots that enemy unit as if it were your Shooting phase, but hits ONLY on unmodified rolls of 6 (unless an ability overrides it, or using [TORRENT] weapons which auto-hit). TITANIC units cannot use Fire Overwatch.
+Deep Strike & Strategic Reserves: Maximum 50% of total army points and units may start in Reserves (and max 25% of points in Strategic Reserves). Deep Strike units cannot arrive in Battle Round 1 in Matched Play (except via special abilities like Drop Pods) and must arrive by the end of Battle Round 3 or be destroyed.`,
+    keywords: ['overwatch', 'fire overwatch', 'stratagem', 'cp', 'deep strike', 'reserves', 'strategic reserves', 'round 1', 'round 3'],
+  },
+  {
+    id: 'w40k_core_scoring_caps',
+    gameSystem: 'w40k_11e',
+    sourceDocument: 'Warhammer 40k Matched Play Mission Pack',
+    sectionTitle: 'Matched Play Victory Points - Primary, Secondary & Paint Caps',
+    pageNumber: 6,
+    content: `A standard Matched Play game lasts 5 Battle Rounds with a maximum score of 100 Victory Points:
+- Primary Mission VP: Maximum 50 VP total across the game (typically scored in Command Phases from Battle Round 2 onward, or end of Round 5 for the player going second).
+- Secondary Missions VP: Maximum 40 VP total (using either Fixed or Tactical Secondary deck; up to 2 active Tactical cards; discarding an unachieved Tactical Secondary at end of turn grants +1 CP, max 1 extra CP per battle round).
+- Battle-Ready Paint Bonus: +10 VP if the entire army is painted to a Battle-Ready standard.`,
+    keywords: ['scoring', 'vp', 'victory points', 'primary', 'secondary', 'tactical', 'fixed', 'paint', 'cap', '100 vp'],
+  },
 
   // ===================================================
   // STARCRAFT: TABLETOP MINIATURES GAME (TMG) RULES

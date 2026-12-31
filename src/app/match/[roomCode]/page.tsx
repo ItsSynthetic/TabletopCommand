@@ -14,9 +14,11 @@ import {
 import { getMatchByRoomCode, saveMatch, setActiveMatchRoomCode, deleteMatch } from '@/lib/storage';
 import { subscribeToMatchRoom } from '@/lib/supabase';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
+import { getW40kTotalVp } from '@/lib/w40kEngine';
 import { W40kGuidedMode } from '@/components/w40k/W40kGuidedMode';
 import { W40kScorekeeperMode } from '@/components/w40k/W40kScorekeeperMode';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
+import { W40kMapSetupModal } from '@/components/w40k/W40kMapSetupModal';
 import { StarCraftGuidedMode } from '@/components/starcraft/StarCraftGuidedMode';
 import { StarCraftScorekeeperMode } from '@/components/starcraft/StarCraftScorekeeperMode';
 import { StarCraftRosterBuilder } from '@/components/starcraft/StarCraftRosterBuilder';
@@ -370,12 +372,45 @@ export default function MatchRoomPage() {
   };
 
   // 40k State Update
-  const handleUpdateW40kState = (newState: W40kGameState, logEntry?: string) => {
+  const handleUpdateW40kState = (
+    newState: W40kGameState,
+    logEntry?: string,
+    newFactions?: { p1Faction?: string; p2Faction?: string }
+  ) => {
+    const justFinishedSetup = !match.w40kState?.setupCompleted && newState.setupCompleted;
+    const isCompleted = Boolean(newState.matchCompleted);
+    const p1Total = getW40kTotalVp(newState, 1);
+    const p2Total = getW40kTotalVp(newState, 2);
+    const winnerIndex: PlayerIndex | 0 | undefined = isCompleted
+      ? p1Total > p2Total
+        ? 1
+        : p2Total > p1Total
+        ? 2
+        : 0
+      : undefined;
+
     const updated: MatchRoom = {
       ...match,
+      status: isCompleted ? 'completed' : 'in_progress',
+      timerRunning: isCompleted ? false : match.timerRunning,
+      winnerPlayerIndex: winnerIndex,
       roundNumber: newState.battleRound,
+      maxRounds: newState.maxRounds || match.maxRounds || 5,
       w40kState: newState,
+      p1Faction: newFactions?.p1Faction || newState.p1Units[0]?.faction || match.p1Faction,
+      p2Faction: newFactions?.p2Faction || newState.p2Units[0]?.faction || match.p2Faction,
     };
+
+    if (justFinishedSetup) {
+      setShowSplashModal(true);
+    }
+
+    if (isCompleted) {
+      setActiveMatchRoomCode(null);
+    } else {
+      setActiveMatchRoomCode(updated.roomCode);
+    }
+
     handleUpdateMatchState(updated, logEntry);
   };
 
@@ -435,12 +470,21 @@ export default function MatchRoomPage() {
           : action === 'restart_setup'
           ? 'restart_setup'
           : 'end_match';
+      const currentP1Vp =
+        match.gameSystem === 'w40k_11e' && match.w40kState
+          ? getW40kTotalVp(match.w40kState, 1)
+          : match.starcraftState?.p1Vp ?? 0;
+      const currentP2Vp =
+        match.gameSystem === 'w40k_11e' && match.w40kState
+          ? getW40kTotalVp(match.w40kState, 2)
+          : match.starcraftState?.p2Vp ?? 0;
+
       const summary =
         action === 'cancel_abandon'
           ? 'Cancel & scrap this match'
           : action === 'restart_setup'
           ? 'Restart Pre-Game Setup'
-          : `Conclude match & lock final score (${match.starcraftState?.p1Vp ?? 0}–${match.starcraftState?.p2Vp ?? 0} VP)`;
+          : `Conclude match & lock final score (${currentP1Vp}–${currentP2Vp} VP)`;
 
       handleUpdateMatchState(
         {
@@ -505,6 +549,55 @@ export default function MatchRoomPage() {
       );
       return;
     }
+
+    if (match.w40kState) {
+      const w40k = { ...match.w40kState };
+      if (action === 'restart_setup') {
+        w40k.setupCompleted = false;
+        w40k.matchCompleted = false;
+        handleUpdateW40kState(w40k, 'Warhammer 40k Pre-Game Setup restarted by players.');
+        return;
+      }
+      if (action === 'concede_p1_wins') {
+        w40k.p1PrimaryVp = Math.max(w40k.p1PrimaryVp, 50);
+        w40k.p1SecondaryVp = Math.max(w40k.p1SecondaryVp, w40k.p2SecondaryVp);
+      } else if (action === 'concede_p2_wins') {
+        w40k.p2PrimaryVp = Math.max(w40k.p2PrimaryVp, 50);
+        w40k.p2SecondaryVp = Math.max(w40k.p2SecondaryVp, w40k.p1SecondaryVp);
+      }
+      w40k.matchCompleted = true;
+
+      const p1Total = getW40kTotalVp(w40k, 1);
+      const p2Total = getW40kTotalVp(w40k, 2);
+      const winnerIdx: PlayerIndex | 0 =
+        action === 'concede_p1_wins'
+          ? 1
+          : action === 'concede_p2_wins'
+          ? 2
+          : p1Total > p2Total
+          ? 1
+          : p2Total > p1Total
+          ? 2
+          : 0;
+
+      const updated: MatchRoom = {
+        ...match,
+        status: 'completed',
+        timerRunning: false,
+        pendingAction: null,
+        winnerPlayerIndex: winnerIdx,
+        w40kState: w40k,
+      };
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        updated,
+        isSelfConcede
+          ? `${mySeat === 1 ? match.p1Name : match.p2Name} conceded the 40k match.`
+          : `40k match concluded (${p1Total}–${p2Total} VP) and final score locked.`,
+        isSelfConcede ? 'self_concede' : 'action_approval'
+      );
+      return;
+    }
   };
 
   const handleRespondPendingAction = (approve: boolean) => {
@@ -540,6 +633,16 @@ export default function MatchRoomPage() {
       return;
     }
 
+    if (pending.type === 'restart_setup' && match.w40kState) {
+      const w40k = { ...match.w40kState, setupCompleted: false, matchCompleted: false };
+      handleUpdateMatchState(
+        { ...match, pendingAction: null, w40kState: w40k },
+        'Both players confirmed restarting 40k Pre-Game Setup.',
+        'action_approval'
+      );
+      return;
+    }
+
     if (match.starcraftState) {
       const sc = { ...match.starcraftState };
       const mp = calculateStarCraftMatchPoints(sc.p1Vp, sc.p2Vp);
@@ -557,6 +660,26 @@ export default function MatchRoomPage() {
           starcraftState: sc,
         },
         'Both players confirmed ending the match. Final score locked!',
+        'action_approval'
+      );
+      return;
+    }
+
+    if (match.w40kState) {
+      const w40k = { ...match.w40kState, matchCompleted: true };
+      const p1Total = getW40kTotalVp(w40k, 1);
+      const p2Total = getW40kTotalVp(w40k, 2);
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        {
+          ...match,
+          status: 'completed',
+          timerRunning: false,
+          pendingAction: null,
+          winnerPlayerIndex: p1Total > p2Total ? 1 : p2Total > p1Total ? 2 : 0,
+          w40kState: w40k,
+        },
+        `Both players confirmed ending the 40k match (${p1Total}–${p2Total} VP). Final score locked!`,
         'action_approval'
       );
     }
@@ -696,17 +819,15 @@ export default function MatchRoomPage() {
             <span className="hidden lg:inline">{wakeLockActive ? 'Screen Awake' : 'Keep Awake'}</span>
           </button>
 
-          {/* Map & Terrain Setup Guide Button */}
-          {!is40k && (
-            <button
-              onClick={() => setShowMapModal(true)}
-              className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] text-xs font-mono font-bold border border-[#d99b26]/50 transition-colors"
-              title="Open Map & Terrain Setup Guide"
-            >
-              <MapIcon className="h-4 w-4" />
-              <span className="hidden sm:inline">Map Guide</span>
-            </button>
-          )}
+          {/* Map & Terrain Setup Guide Button (Both SC:TMG and Warhammer 40k) */}
+          <button
+            onClick={() => setShowMapModal(true)}
+            className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#161b22] hover:bg-[#202730] text-[#d99b26] text-xs font-mono font-bold border border-[#d99b26]/50 transition-colors"
+            title="Open Map & Terrain Setup Guide"
+          >
+            <MapIcon className="h-4 w-4" />
+            <span className="hidden sm:inline">Map Guide</span>
+          </button>
 
           {/* QR Code Button */}
           <button
@@ -741,7 +862,9 @@ export default function MatchRoomPage() {
           </button>
 
           {/* End / Cancel Match Early Button (with 2-Step Double-Check Modal) */}
-          {match.status !== 'completed' && !match.starcraftState?.matchCompleted && (
+          {match.status !== 'completed' &&
+            !match.starcraftState?.matchCompleted &&
+            !match.w40kState?.matchCompleted && (
             <button
               onClick={() => setShowEndMatchModal(true)}
               className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#240e13] hover:bg-[#36141b] text-rose-300 text-xs font-mono font-bold border border-rose-500/40 transition-colors"
@@ -760,14 +883,22 @@ export default function MatchRoomPage() {
           {is40k ? (
             <W40kRosterBuilder
               currentUnits={activeViewer === 1 ? match.w40kState?.p1Units || [] : match.w40kState?.p2Units || []}
-              onSaveRoster={(newUnits, armyName, factionName) => {
+              initialFaction={activeViewer === 1 ? match.p1Faction : match.p2Faction}
+              initialDetachment={
+                activeViewer === 1 ? match.w40kState?.p1Detachment : match.w40kState?.p2Detachment
+              }
+              pointsCap={match.w40kState?.pointsCap || 2000}
+              onSaveRoster={(newUnits, armyName, factionName, detachment) => {
                 const next = { ...match };
                 if (next.w40kState) {
+                  next.w40kState = { ...next.w40kState };
                   if (activeViewer === 1) {
                     next.w40kState.p1Units = newUnits;
+                    next.w40kState.p1Detachment = detachment;
                     next.p1Faction = factionName;
                   } else {
                     next.w40kState.p2Units = newUnits;
+                    next.w40kState.p2Detachment = detachment;
                     next.p2Faction = factionName;
                   }
                 }
@@ -1020,6 +1151,9 @@ export default function MatchRoomPage() {
                 p2Name={match.p2Name}
                 p1Faction={match.p1Faction}
                 p2Faction={match.p2Faction}
+                lockedSeat={isTwoDevicePvp && (mySeat === 1 || mySeat === 2) ? mySeat : null}
+                onOpenMapGuide={() => setShowMapModal(true)}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
                 onUpdateState={handleUpdateW40kState}
                 onSelectUnitForContext={(uName) => {
                   setSelectedUnitForContext(uName);
@@ -1034,6 +1168,7 @@ export default function MatchRoomPage() {
                 p1Faction={match.p1Faction}
                 p2Faction={match.p2Faction}
                 onUpdateState={handleUpdateW40kState}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
               />
             )
           )}
@@ -1173,18 +1308,20 @@ export default function MatchRoomPage() {
           p1ArmySummary={
             !is40k && match.starcraftState
               ? `${match.starcraftState.p1Units.length} Squads • ${match.starcraftState.p1Units.reduce((s, u) => s + u.mineralCost, 0)} M`
-              : `${match.w40kState?.p1Units.length || 0} Units`
+              : `${match.w40kState?.p1Units.length || 0} Units • ${(match.w40kState?.p1Units || []).reduce((s, u) => s + u.points, 0)} pts`
           }
           p2ArmySummary={
             !is40k && match.starcraftState
               ? `${match.starcraftState.p2Units.length} Squads • ${match.starcraftState.p2Units.reduce((s, u) => s + u.mineralCost, 0)} M`
-              : `${match.w40kState?.p2Units.length || 0} Units`
+              : `${match.w40kState?.p2Units.length || 0} Units • ${(match.w40kState?.p2Units || []).reduce((s, u) => s + u.points, 0)} pts`
           }
           firstPlayerName={
             !is40k && match.starcraftState
               ? match.starcraftState.firstPlayerToken === 1
                 ? match.p1Name
                 : match.p2Name
+              : match.w40kState?.attackerPlayer === 2
+              ? match.p2Name
               : match.p1Name
           }
           mapConfig={match.starcraftState?.mapConfig}
@@ -1203,22 +1340,43 @@ export default function MatchRoomPage() {
       {showEndMatchModal && (
         <EndMatchConfirmModal
           roomCode={match.roomCode}
+          gameSystem={match.gameSystem}
           roundNumber={match.roundNumber}
           maxRounds={match.maxRounds}
           p1Name={match.p1Name}
           p2Name={match.p2Name}
           p1Faction={match.p1Faction}
           p2Faction={match.p2Faction}
-          p1Vp={match.starcraftState?.p1Vp ?? 0}
-          p2Vp={match.starcraftState?.p2Vp ?? 0}
-          isPreGameSetup={!is40k && !match.starcraftState?.setupCompleted}
+          p1Vp={
+            is40k && match.w40kState
+              ? getW40kTotalVp(match.w40kState, 1)
+              : match.starcraftState?.p1Vp ?? 0
+          }
+          p2Vp={
+            is40k && match.w40kState
+              ? getW40kTotalVp(match.w40kState, 2)
+              : match.starcraftState?.p2Vp ?? 0
+          }
+          isPreGameSetup={
+            is40k ? !match.w40kState?.setupCompleted : !match.starcraftState?.setupCompleted
+          }
           onConfirmAction={handleConfirmEndMatchAction}
           onClose={() => setShowEndMatchModal(false)}
         />
       )}
 
-      {/* Optional Map & Terrain Setup Guide Modal */}
-      {!is40k && (
+      {/* Optional Map & Terrain Setup Guide Modal (SC:TMG & Warhammer 40k) */}
+      {is40k ? (
+        <W40kMapSetupModal
+          isOpen={showMapModal}
+          onClose={() => setShowMapModal(false)}
+          mapConfig={match.w40kState?.mapConfig}
+          p1Name={match.p1Name}
+          p2Name={match.p2Name}
+          p1Faction={match.p1Faction}
+          p2Faction={match.p2Faction}
+        />
+      ) : (
         <MapSetupModal
           isOpen={showMapModal}
           onClose={() => setShowMapModal(false)}

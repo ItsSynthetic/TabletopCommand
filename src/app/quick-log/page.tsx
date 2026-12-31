@@ -6,6 +6,9 @@ import { useRouter } from 'next/navigation';
 import { GameSystem, MatchRoom, MatchPhoto } from '@/lib/types';
 import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser, isProUser, getSiteSettings } from '@/lib/storage';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
+import { getAllW40kFactions } from '@/lib/w40kCatalog';
+import { createInitialW40kState } from '@/lib/w40kEngine';
+import { createInitialStarCraftState } from '@/lib/starcraftEngine';
 import { ENABLE_W40K_MODE } from '@/lib/constants';
 import { SectionDisabledNotice } from '@/components/SectionDisabledNotice';
 import { FileText, CheckCircle2, Shield, Radio, ArrowRight, Camera, Trash2, Crown, Lock } from 'lucide-react';
@@ -74,6 +77,19 @@ export default function QuickLogPage() {
         ]
       : [];
 
+    const split40kVp = (total: number) => {
+      const clamped = Math.max(0, Math.min(100, total));
+      const paint = clamped >= 10 && clamped > 90;
+      const gameplay = paint ? clamped - 10 : clamped;
+      const primary = Math.min(50, gameplay);
+      const secondary = Math.min(40, Math.max(0, gameplay - primary));
+      return { primary, secondary, paint };
+    };
+
+    const p1Split = split40kVp(p1Vp);
+    const p2Split = split40kVp(p2Vp);
+    const scMp = calculateStarCraftMatchPoints(p1Vp, p2Vp);
+
     const completedMatch: MatchRoom = {
       id: `quick_${Date.now()}`,
       roomCode: code,
@@ -93,6 +109,32 @@ export default function QuickLogPage() {
       currentTurnTimerActivePlayer: 1,
       roundNumber: 5,
       maxRounds: 5,
+      w40kState:
+        gameSystem === 'w40k_11e'
+          ? {
+              ...createInitialW40kState([], [], 2000, true),
+              battleRound: 5,
+              p1PrimaryVp: p1Split.primary,
+              p1SecondaryVp: p1Split.secondary,
+              p1PaintBonus: p1Split.paint,
+              p2PrimaryVp: p2Split.primary,
+              p2SecondaryVp: p2Split.secondary,
+              p2PaintBonus: p2Split.paint,
+              matchCompleted: true,
+            }
+          : undefined,
+      starcraftState:
+        gameSystem === 'starcraft_tmg'
+          ? {
+              ...createInitialStarCraftState([], [], 1000, true),
+              activeRound: 5,
+              p1Vp,
+              p2Vp,
+              p1MatchPoints: scMp.p1Mp,
+              p2MatchPoints: scMp.p2Mp,
+              matchCompleted: true,
+            }
+          : undefined,
       verified: true,
       winnerPlayerIndex: winnerIndex,
       photos: attachedPhotos,
@@ -159,7 +201,15 @@ export default function QuickLogPage() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={() => setGameSystem('w40k_11e')}
+                onClick={() => {
+                  setGameSystem('w40k_11e');
+                  if (['Terran', 'Zerg', 'Protoss'].includes(p1Faction)) setP1Faction('Adeptus Astartes');
+                  if (['Terran', 'Zerg', 'Protoss'].includes(p2Faction)) setP2Faction('Necrons');
+                  if (p1Vp <= 20 && p2Vp <= 20) {
+                    setP1Vp(78);
+                    setP2Vp(64);
+                  }
+                }}
                 className={`p-3 rounded-2xl border text-left transition-all ${
                   gameSystem === 'w40k_11e'
                     ? 'border-amber-500 bg-amber-950/20 text-white'
@@ -174,7 +224,15 @@ export default function QuickLogPage() {
 
               <button
                 type="button"
-                onClick={() => setGameSystem('starcraft_tmg')}
+                onClick={() => {
+                  setGameSystem('starcraft_tmg');
+                  if (!['Terran', 'Zerg', 'Protoss'].includes(p1Faction)) setP1Faction('Terran');
+                  if (!['Terran', 'Zerg', 'Protoss'].includes(p2Faction)) setP2Faction('Zerg');
+                  if (p1Vp > 30 || p2Vp > 30) {
+                    setP1Vp(12);
+                    setP2Vp(9);
+                  }
+                }}
                 className={`p-3 rounded-2xl border text-left transition-all ${
                   gameSystem === 'starcraft_tmg'
                     ? 'border-cyan-500 bg-cyan-950/20 text-white'
@@ -189,6 +247,13 @@ export default function QuickLogPage() {
             </div>
           </div>
           )}
+
+          {/* Dynamic Faction Suggestions (includes custom WH40k faction packs) */}
+          <datalist id="quicklog-factions">
+            {gameSystem === 'w40k_11e'
+              ? getAllW40kFactions().map((f) => <option key={f.id} value={f.name} />)
+              : ['Terran', 'Zerg', 'Protoss'].map((f) => <option key={f} value={f} />)}
+          </datalist>
 
           {/* Combatants and Factions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -208,6 +273,7 @@ export default function QuickLogPage() {
                 <label className="block text-[11px] text-slate-400 mb-1">Faction / Army</label>
                 <input
                   type="text"
+                  list="quicklog-factions"
                   required
                   value={p1Faction}
                   onChange={(e) => setP1Faction(e.target.value)}
@@ -244,6 +310,7 @@ export default function QuickLogPage() {
                 <label className="block text-[11px] text-slate-400 mb-1">Opponent Faction</label>
                 <input
                   type="text"
+                  list="quicklog-factions"
                   required
                   value={p2Faction}
                   onChange={(e) => setP2Faction(e.target.value)}

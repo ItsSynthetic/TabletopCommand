@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS: SiteFeatureFlags = {
   enableClubs: true,
   enableRules: true,
   enableQuickLog: true,
-  enableW40k: false,
+  enableW40k: true,
 };
 
 export async function GET() {

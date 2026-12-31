@@ -137,7 +137,12 @@ export default function HomePage() {
       roundNumber: 1,
       maxRounds: 5,
       w40kState: is40k
-        ? createInitialW40kState(SAMPLE_W40K_ARMIES[0].units, SAMPLE_W40K_ARMIES[1].units)
+        ? createInitialW40kState(
+            depthMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[0].units,
+            depthMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[1].units,
+            2000,
+            depthMode !== 'guided'
+          )
         : undefined,
       starcraftState: !is40k
         ? createInitialStarCraftState(
@@ -207,7 +212,8 @@ export default function HomePage() {
                 {activeMatch.p1Name} ({activeMatch.p1Faction}) vs {activeMatch.p2Name} ({activeMatch.p2Faction})
               </h2>
               <p className="text-xs text-slate-400">
-                StarCraft: TMG • Round {activeMatch.roundNumber} of {activeMatch.maxRounds}
+                {activeMatch.gameSystem === 'w40k_11e' ? 'Warhammer 40,000' : 'StarCraft: TMG'} • Round{' '}
+                {activeMatch.roundNumber} of {activeMatch.maxRounds}
               </p>
             </div>
           </div>
@@ -226,9 +232,12 @@ export default function HomePage() {
       <div className="tabletop-card-active rounded-md p-5 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <div className="inline-flex items-center space-x-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest mb-2.5 border border-[#3a4654] bg-[#12171d] text-[#d99b26]">
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-sm px-2.5 py-1 text-[11px] font-mono font-bold uppercase tracking-widest mb-2.5 border border-[#3a4654] bg-[#12171d] text-[#d99b26]">
               <Radio className="h-3.5 w-3.5 text-[#d99b26]" />
-              <span>STARCRAFT: TABLETOP MINIATURES GAME</span>
+              <span>STARCRAFT: TMG &amp; WARHAMMER 40,000</span>
+              <span className="px-1.5 py-0.5 rounded-sm bg-[#d99b26] text-[#101418] text-[9px] font-black tracking-widest">
+                OPEN BETA
+              </span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-[#eceae4] leading-tight">
@@ -361,13 +370,13 @@ export default function HomePage() {
                     id: 'guided',
                     title: 'Guided Mode',
                     badge: 'Recommended for new players',
-                    desc: 'Step-by-step turn walkthroughs, dice roll targets, abilities, and automatic Supply tracking.',
+                    desc: 'Step-by-step turn & phase walkthroughs, dice combat resolvers, abilities, and automatic unit tracking.',
                   },
                   {
                     id: 'scorekeeper',
                     title: 'Scorekeeper',
                     badge: null,
-                    desc: 'Fast table play: rapid VP & objective matrix, Gas tallies, and compact squad casualties.',
+                    desc: 'Fast table play: rapid VP & CP/Gas matrix, battle rounds, and instant battle report generation.',
                   },
                   {
                     id: 'quick_log',

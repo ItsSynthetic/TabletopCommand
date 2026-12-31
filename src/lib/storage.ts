@@ -14,7 +14,7 @@ import {
   SiteFeatureFlags,
 } from './types';
 import { SAMPLE_CLUBS, SAMPLE_TOURNAMENTS, SAMPLE_W40K_ARMIES, createDemoMatchRoom } from './seedData';
-import { createInitialW40kState } from './w40kEngine';
+import { createInitialW40kState, getW40kTotalVp } from './w40kEngine';
 import { createInitialStarCraftState } from './starcraftEngine';
 
 const MATCHES_KEY = 'tabletop_command_matches';
@@ -125,9 +125,7 @@ export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
     currentTurnTimerActivePlayer: 1,
     roundNumber: 1,
     maxRounds: 5,
-    w40kState: !isSc
-      ? createInitialW40kState(SAMPLE_W40K_ARMIES[0].units, SAMPLE_W40K_ARMIES[1].units)
-      : undefined,
+    w40kState: !isSc ? createInitialW40kState([], [], 2000, false) : undefined,
     starcraftState: isSc ? createInitialStarCraftState([], [], 1000, false) : undefined,
     logs: [],
     sharedRefereeChat: [],
@@ -167,10 +165,22 @@ export function saveMatch(match: MatchRoom): void {
           p1Faction: match.p1Faction || null,
           p2Faction: match.p2Faction || null,
           winner:
-            match.status === 'completed' && match.starcraftState
-              ? match.starcraftState.p1Vp > match.starcraftState.p2Vp
+            match.status === 'completed'
+              ? match.gameSystem === 'w40k_11e' && match.w40kState
+                ? (() => {
+                    const p1 = getW40kTotalVp(match.w40kState, 1);
+                    const p2 = getW40kTotalVp(match.w40kState, 2);
+                    return p1 > p2 ? match.p1Name : p2 > p1 ? match.p2Name : 'Draw';
+                  })()
+                : match.starcraftState
+                ? match.starcraftState.p1Vp > match.starcraftState.p2Vp
+                  ? match.p1Name
+                  : match.starcraftState.p2Vp > match.starcraftState.p1Vp
+                  ? match.p2Name
+                  : 'Draw'
+                : match.winnerPlayerIndex === 1
                 ? match.p1Name
-                : match.starcraftState.p2Vp > match.starcraftState.p1Vp
+                : match.winnerPlayerIndex === 2
                 ? match.p2Name
                 : 'Draw'
               : null,
@@ -747,7 +757,7 @@ export const DEFAULT_SITE_SETTINGS: SiteFeatureFlags = {
   enableClubs: true,
   enableRules: true,
   enableQuickLog: true,
-  enableW40k: false,
+  enableW40k: true,
 };
 
 export function getSiteSettings(): SiteFeatureFlags {

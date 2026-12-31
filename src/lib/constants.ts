@@ -2,8 +2,8 @@
 
 import { W40kSecondaryMission, TacticalCard, CombatTag } from './types';
 
-// Feature flag: hide Warhammer 40k UI during StarCraft: TMG beta testing (flip to true to re-enable)
-export const ENABLE_W40K_MODE = false;
+// Feature flag: enable both StarCraft: TMG and Warhammer 40,000 open betas
+export const ENABLE_W40K_MODE = true;
 
 export const W40K_PHASES = [
   { id: 'command', name: 'Command', description: 'Generate CP, perform Battle-shock tests, score command phase objectives.' },

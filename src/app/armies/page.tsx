@@ -45,15 +45,23 @@ export default function MyArmiesPage() {
   const [editingArmy, setEditingArmy] = useState<SavedArmy | null>(null);
   const [armyNameInput, setArmyNameInput] = useState('');
   const [mineralCapInput, setMineralCapInput] = useState<number>(1000);
+  const [w40kPointsCapInput, setW40kPointsCapInput] = useState<number>(2000);
+  const [w40kEnabled, setW40kEnabled] = useState<boolean>(true);
 
   const reloadArmies = (activeUser: UserAccount | null) => {
     setArmies(getSavedArmies(undefined, activeUser?.id));
   };
 
   useEffect(() => {
-    const u = getCurrentUser();
-    setUser(u);
-    reloadArmies(u);
+    const sync = () => {
+      const u = getCurrentUser();
+      setUser(u);
+      setW40kEnabled(getSiteSettings().enableW40k);
+      reloadArmies(u);
+    };
+    sync();
+    window.addEventListener('tabletop-settings-changed', sync);
+    return () => window.removeEventListener('tabletop-settings-changed', sync);
   }, []);
 
   const filteredArmies = armies.filter((a) => {
@@ -88,14 +96,20 @@ export default function MyArmiesPage() {
     setArmyNameInput('');
   };
 
-  const handleSaveW40kArmy = (units: W40kUnit[], name: string, faction: string) => {
+  const handleSaveW40kArmy = (
+    units: W40kUnit[],
+    name: string,
+    faction: string,
+    detachment?: string
+  ) => {
     saveUserArmy({
       id: editingArmy?.id || `army_40k_${Date.now()}`,
       userId: user?.id || 'guest',
-      name: armyNameInput.trim() || name || `${faction} Detachment`,
+      name: armyNameInput.trim() || name || `${faction} Strike Force`,
       gameSystem: 'w40k_11e',
       faction,
-      cap: 2000,
+      detachment,
+      cap: w40kPointsCapInput,
       w40kUnits: units,
       createdAt: editingArmy?.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -116,7 +130,11 @@ export default function MyArmiesPage() {
   const handleStartEdit = (army: SavedArmy) => {
     setEditingArmy(army);
     setArmyNameInput(army.name);
-    setMineralCapInput(army.cap || 1000);
+    if (army.gameSystem === 'starcraft_tmg') {
+      setMineralCapInput(army.cap || 1000);
+    } else {
+      setW40kPointsCapInput(army.cap || 2000);
+    }
     setBuilderMode(army.gameSystem);
   };
 
@@ -157,11 +175,12 @@ export default function MyArmiesPage() {
             <Plus className="h-4 w-4" />
             <span>New StarCraft Army</span>
           </button>
-          {getSiteSettings().enableW40k && (
+          {w40kEnabled && (
             <button
               onClick={() => {
                 setEditingArmy(null);
                 setArmyNameInput('');
+                setW40kPointsCapInput(2000);
                 setBuilderMode('w40k_11e');
               }}
               className="flex items-center space-x-1.5 px-4 py-2.5 rounded-sm bg-[#202730] hover:bg-[#2a333f] text-[#d99b26] border border-[#d99b26]/50 font-mono font-black text-xs uppercase"
@@ -190,7 +209,7 @@ export default function MyArmiesPage() {
               />
             </div>
 
-            {builderMode === 'starcraft_tmg' && (
+            {builderMode === 'starcraft_tmg' ? (
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
                   Mineral Limit
@@ -208,6 +227,28 @@ export default function MyArmiesPage() {
                       }`}
                     >
                       {cap} M
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Points Limit (Battle Size)
+                </label>
+                <div className="flex items-center space-x-1.5">
+                  {[500, 1000, 2000, 3000].map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      onClick={() => setW40kPointsCapInput(cap)}
+                      className={`px-2.5 py-2 rounded-sm text-xs font-mono font-bold border ${
+                        w40kPointsCapInput === cap
+                          ? 'bg-[#d99b26] text-[#101418] border-[#d99b26]'
+                          : 'bg-[#101418] text-slate-400 border-[#2b3440] hover:text-white'
+                      }`}
+                    >
+                      {cap} pts
                     </button>
                   ))}
                 </div>
@@ -230,6 +271,10 @@ export default function MyArmiesPage() {
           ) : (
             <W40kRosterBuilder
               currentUnits={editingArmy?.w40kUnits || []}
+              initialFaction={editingArmy?.faction}
+              initialDetachment={editingArmy?.detachment}
+              initialArmyName={armyNameInput || editingArmy?.name}
+              pointsCap={w40kPointsCapInput}
               onSaveRoster={handleSaveW40kArmy}
               onCancel={() => {
                 setBuilderMode('none');
@@ -311,7 +356,9 @@ export default function MyArmiesPage() {
 
                   <h3 className="text-base font-bold text-white">{army.name}</h3>
                   <p className="text-xs text-slate-400 mb-3">
-                    {army.faction} • {unitCount} {isSc ? 'Squads' : 'Units'}
+                    {army.faction}
+                    {!isSc && army.detachment ? ` · ${army.detachment}` : ''} • {unitCount}{' '}
+                    {isSc ? 'Squads' : 'Units'}
                   </p>
 
                   <div className="space-y-1 max-h-32 overflow-y-auto pr-1">

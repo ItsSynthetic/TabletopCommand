@@ -11,6 +11,7 @@ import {
 } from '@/lib/cfAuth';
 import { Club, MatchRoom, PlayerIndex, Tournament } from '@/lib/types';
 import { calculateOWP, calculateStarCraftMatchPoints } from '@/lib/swissEngine';
+import { getW40kTotalVp } from '@/lib/w40kEngine';
 
 export const dynamic = 'force-dynamic';
 
@@ -615,8 +616,14 @@ export async function PUT(
     // =========================================================================
     const justCompleted = prevRoom.status !== 'completed' && sanitizedRoom.status === 'completed';
     if (justCompleted) {
-      const p1Vp = sanitizedRoom.starcraftState?.p1Vp ?? 0;
-      const p2Vp = sanitizedRoom.starcraftState?.p2Vp ?? 0;
+      const p1Vp =
+        sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
+          ? getW40kTotalVp(sanitizedRoom.w40kState, 1)
+          : sanitizedRoom.starcraftState?.p1Vp ?? 0;
+      const p2Vp =
+        sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
+          ? getW40kTotalVp(sanitizedRoom.w40kState, 2)
+          : sanitizedRoom.starcraftState?.p2Vp ?? 0;
 
       // 1. Save match snapshot to both players' cloud Match History
       const participantUserIds = Array.from(

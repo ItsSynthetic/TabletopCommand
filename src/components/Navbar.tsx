@@ -80,9 +80,12 @@ export function Navbar() {
               className="h-9 w-9 shrink-0 group-hover:scale-105 transition-transform"
             />
             <div className="leading-tight">
-              <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1.5 sm:space-x-2">
                 <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
                   TABLETOP<span className="text-[#d99b26]">COMMAND</span>
+                </span>
+                <span className="rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#101418] shadow-sm">
+                  BETA
                 </span>
                 {siteSettings.enableW40k && (
                   <span className="hidden xl:inline rounded-sm bg-[#2a2117] px-1.5 py-0.5 text-[10px] font-mono font-bold text-[#d99b26] border border-[#524028]">
@@ -94,7 +97,7 @@ export function Navbar() {
                 </span>
               </div>
               <span className="text-[10px] text-[#8d99a6] hidden sm:block">
-                Tabletop Match Companion
+                Dual-System Open Beta · SC:TMG &amp; WH40k
               </span>
             </div>
           </Link>

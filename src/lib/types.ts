@@ -26,17 +26,26 @@ export interface W40kWeapon {
 
 export interface W40kUnit {
   id: string;
+  datasheetId?: string;
   name: string;
+  faction?: string;
   role: 'Character' | 'Battleline' | 'Infantry' | 'Mounted' | 'Monster' | 'Vehicle' | 'Dedicated Transport' | 'Fortification';
   modelCount: number;
   initialModelCount: number;
+  movement?: string; // e.g. '6"'
   woundsPerModel: number;
   currentWoundsOnActiveModel: number;
   toughness: number;
   save: string;
   invulnerableSave?: string;
+  fnp?: string; // e.g. '5+'
+  leadership?: number; // e.g. 6 (means 6+)
+  oc?: number; // Objective Control per model
   points: number;
   detachmentPoints?: number;
+  isEpicHero?: boolean;
+  isWarlord?: boolean;
+  abilities?: string[];
   keywords: string[];
   weapons: W40kWeapon[];
   isBattleShocked: boolean;
@@ -48,6 +57,27 @@ export interface W40kUnit {
   advancedThisTurn: boolean;
   fellBackThisTurn: boolean;
   remainedStationary: boolean;
+}
+
+export interface W40kMapConfig {
+  gameSize: 'combat_patrol' | 'incursion' | 'strike_force' | 'onslaught' | 'custom';
+  pointsCap: number;
+  maxRounds: number;
+  boardSize: string; // e.g. '44" × 60"'
+  deploymentMap: 'Crucible of Battle' | 'Dawn of War' | 'Hammer and Anvil' | 'Search and Destroy' | 'Tipping Point';
+  primaryMission: string;
+  missionRule: string;
+  terrainPreset: string;
+}
+
+export interface W40kActiveEffect {
+  id: string;
+  name: string; // e.g. "Oath of Moment", "Armour of Contempt", "Waaagh!"
+  ownerPlayer: PlayerIndex;
+  targetDescription: string;
+  effectText: string;
+  expiresAt: 'end_of_phase' | 'end_of_turn' | 'end_of_round';
+  createdRound: number;
 }
 
 export interface W40kSecondaryMission {
@@ -64,7 +94,13 @@ export interface W40kSecondaryMission {
 export interface W40kGameState {
   phase: W40kPhase;
   activePlayer: PlayerIndex;
+  attackerPlayer?: PlayerIndex;
   fightStep: W40kFightStep;
+  pointsCap?: number;
+  maxRounds?: number;
+  mapConfig?: W40kMapConfig;
+  p1Detachment?: string;
+  p2Detachment?: string;
   p1Cp: number;
   p2Cp: number;
   p1Units: W40kUnit[];
@@ -79,10 +115,22 @@ export interface W40kGameState {
   p2Secondaries: W40kSecondaryMission[];
   p1SecondaryDeck: W40kSecondaryMission[];
   p2SecondaryDeck: W40kSecondaryMission[];
+  activeEffects?: W40kActiveEffect[];
   activeCombatUnitId?: string;
   battleRound: number;
-  turnCompletedInRound: number; // 1 or 2
+  turnCompletedInRound: number; // 0 or 1
   setupCompleted?: boolean;
+  setupStep?: number;
+  matchCompleted?: boolean;
+  roundScoreProposal?: {
+    round: number;
+    proposedBy: PlayerIndex;
+    proposedByName: string;
+    p1PrimaryDelta: number;
+    p2PrimaryDelta: number;
+    p1SecondaryDelta: number;
+    p2SecondaryDelta: number;
+  } | null;
 }
 
 // ==========================================
@@ -502,6 +550,7 @@ export interface SavedArmy {
   name: string;
   gameSystem: GameSystem;
   faction: string;
+  detachment?: string;
   cap: number; // Minerals (SC:TMG) or Points (40k)
   scUnits?: StarCraftUnit[];
   w40kUnits?: W40kUnit[];

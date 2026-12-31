@@ -144,7 +144,7 @@ export default function TournamentDetailPage() {
         roundNumber: 1,
         maxRounds: 5,
         w40kState: is40k
-          ? createInitialW40kState(SAMPLE_W40K_ARMIES[0].units, SAMPLE_W40K_ARMIES[1].units)
+          ? createInitialW40kState([], [], targetTournament.pointsCap || 2000, false)
           : undefined,
         starcraftState: !is40k
           ? createInitialStarCraftState([], [], targetTournament.pointsCap || 1000, false)
