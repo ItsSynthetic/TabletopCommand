@@ -47,7 +47,11 @@ export function LiveEventWall({ tournament }: LiveEventWallProps) {
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Round {tournament.currentRound} of {tournament.roundsCount} •{' '}
-              {tournament.gameSystem === 'w40k_11e' ? 'Warhammer 40,000 (11th Ed)' : 'StarCraft: TMG'}
+              {tournament.gameSystem === 'necromunda'
+                ? 'Necromunda (Underhive)'
+                : tournament.gameSystem === 'w40k_11e'
+                  ? 'Warhammer 40,000 (11th Ed)'
+                  : 'StarCraft: TMG'}
             </p>
           </div>
 

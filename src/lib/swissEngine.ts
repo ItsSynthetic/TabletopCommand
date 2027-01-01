@@ -184,7 +184,7 @@ export function sortTournamentStandings(
   gameSystem: GameSystem
 ): TournamentParticipant[] {
   return [...participants].sort((a, b) => {
-    if (gameSystem === 'w40k_11e') {
+    if (gameSystem === 'w40k_11e' || gameSystem === 'necromunda') {
       // 1. Match Points (Wins = 3, Draw = 1, Loss = 0)
       const ptsA = a.wins * 3 + a.draws;
       const ptsB = b.wins * 3 + b.draws;

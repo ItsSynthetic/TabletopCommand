@@ -1,6 +1,6 @@
 // Tabletop Command - Core TypeScript Types
 
-export type GameSystem = 'w40k_11e' | 'starcraft_tmg';
+export type GameSystem = 'w40k_11e' | 'starcraft_tmg' | 'necromunda';
 export type VisualMode = 'immersive' | 'simple';
 export type DepthMode = 'guided' | 'scorekeeper' | 'quick_log';
 export type MatchStatus = 'lobby' | 'in_progress' | 'completed' | 'abandoned';
@@ -366,6 +366,7 @@ export interface MatchRoom {
   maxRounds: number;
   w40kState?: W40kGameState;
   starcraftState?: StarCraftGameState;
+  necromundaState?: NecromundaGameState;
   logs: MatchLogEntry[];
   sharedRefereeChat: RefereeChatMessage[];
   verified: boolean;
@@ -480,8 +481,10 @@ export interface ClubMember {
   role: 'owner' | 'officer' | 'member';
   w40kRating: number;
   starcraftRating: number;
+  necromundaRating?: number;
   w40kStats: { played: number; wins: number; winRate: number };
   starcraftStats: { played: number; wins: number; winRate: number };
+  necromundaStats?: { played: number; wins: number; winRate: number };
 }
 
 export interface Club {
@@ -511,6 +514,7 @@ export interface SiteFeatureFlags {
   enableRules: boolean;
   enableQuickLog: boolean;
   enableW40k: boolean;
+  enableNecromunda?: boolean;
 }
 
 export interface OrganizerApplication {
@@ -554,12 +558,127 @@ export interface SavedArmy {
   gameSystem: GameSystem;
   faction: string;
   detachment?: string;
-  cap: number; // Minerals (SC:TMG) or Points (40k)
+  cap: number; // Minerals (SC:TMG), Points (40k), or Credits (Necromunda)
   scUnits?: StarCraftUnit[];
   w40kUnits?: W40kUnit[];
+  necromundaFighters?: NecromundaFighter[];
   notes?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+// ==========================================
+// NECROMUNDA (UNDERHIVE / ASH WASTES) TYPES
+// ==========================================
+
+export type NecromundaPhase = 'priority' | 'action' | 'end';
+export type NecromundaFighterStatus =
+  | 'standing'
+  | 'pinned'
+  | 'seriously_injured'
+  | 'out_of_action'
+  | 'broken';
+export type NecromundaFighterRole =
+  | 'Leader'
+  | 'Champion'
+  | 'Specialist'
+  | 'Ganger'
+  | 'Juve'
+  | 'Prospect'
+  | 'Brute';
+
+export interface NecromundaWeapon {
+  id: string;
+  name: string;
+  shortRange: string; // e.g. '8"' or 'E' (Engaged / Melee)
+  longRange: string;  // e.g. '24"' or '-'
+  shortAcc: string;   // e.g. '+1' or '-'
+  longAcc: string;    // e.g. '-1' or '-'
+  strength: number;
+  ap: number;         // e.g. 0, -1, -2
+  damage: number;
+  ammo: string;       // e.g. '4+', '5+', '6+', 'Auto', '-'
+  traits: string[];   // e.g. ['Rapid Fire (1)', 'Blaze', 'Toxin', 'Template', 'Knockback', 'Scarce']
+  isMelee: boolean;
+  isOutOfAmmo?: boolean;
+}
+
+export interface NecromundaFighter {
+  id: string;
+  archetypeId?: string;
+  name: string;
+  gang: string;
+  role: NecromundaFighterRole;
+  credits: number;
+  movement: number;      // e.g. 5 (means 5")
+  ws: string;            // e.g. '3+'
+  bs: string;            // e.g. '4+'
+  strength: number;
+  toughness: number;
+  wounds: number;
+  currentWounds: number;
+  initiative: string;    // e.g. '3+'
+  attacks: number;
+  leadership: string;    // e.g. '6+'
+  cool: string;          // e.g. '7+'
+  willpower: string;     // e.g. '7+'
+  intelligence: string;  // e.g. '7+'
+  armourSave: string;    // e.g. '5+', '6+', '-'
+  fleshWounds: number;   // Each Flesh Wound reduces Toughness by 1; T=0 -> Out of Action!
+  status: NecromundaFighterStatus;
+  isReady: boolean;
+  actionsRemaining: number; // 2 Actions per activation (Basic / Simple / Double)
+  isEngaged: boolean;
+  isBlazing?: boolean;
+  isWebbed?: boolean;
+  groupActivation: number; // Leader usually 2, Champion usually 1, others 0
+  skills: string[];
+  wargear: string[];
+  weapons: NecromundaWeapon[];
+}
+
+export interface NecromundaTacticsCard {
+  id: string;
+  title: string;
+  timing: string;
+  effect: string;
+  isPlayed: boolean;
+}
+
+export interface NecromundaMapConfig {
+  environment: 'zone_mortalis' | 'sector_mechanicus' | 'ash_wastes';
+  creditsCap: number;
+  maxRounds: number;
+  boardSize: string; // e.g. '36" × 36" (9 Tiles)' or '48" × 48"'
+  scenario: 'Stand-Off' | 'Tunnel Skirmish' | 'Border Dispute' | 'Loot Caskets' | 'Ambush';
+  lighting: 'Standard' | 'Pitch Black (Visibility 12")';
+}
+
+export interface NecromundaGameState {
+  phase: NecromundaPhase;
+  round: number;
+  maxRounds: number;
+  priorityPlayer: PlayerIndex;
+  activePlayer: PlayerIndex;
+  creditsCap: number;
+  mapConfig?: NecromundaMapConfig;
+  setupCompleted: boolean;
+  matchCompleted: boolean;
+  p1GangName: string;
+  p2GangName: string;
+  p1Fighters: NecromundaFighter[];
+  p2Fighters: NecromundaFighter[];
+  p1StartingCrew: number;
+  p2StartingCrew: number;
+  p1Bottled: boolean;
+  p2Bottled: boolean;
+  p1Vp: number;
+  p2Vp: number;
+  p1Tactics: NecromundaTacticsCard[];
+  p2Tactics: NecromundaTacticsCard[];
+  activeFighterId?: string | null;
+  groupActivationsLeft?: number;
+  lastActionLog?: string;
 }
 
 // ==========================================

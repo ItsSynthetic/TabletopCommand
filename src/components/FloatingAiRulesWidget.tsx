@@ -47,6 +47,13 @@ const W40K_QUICK_PROMPTS = [
   'How does Benefit of Cover affect AP 0 attacks?',
 ];
 
+const NECRO_QUICK_PROMPTS = [
+  'How does Pinning & Standing Up work?',
+  'How do Bottle Tests and Voluntary Bottling work?',
+  'What happens when Flesh Wounds drop Toughness to 0?',
+  'How does Group Activation work for Leaders?',
+];
+
 export function FloatingAiRulesWidget() {
   const pathname = usePathname();
   const [user, setUser] = useState<UserAccount | null>(null);
@@ -102,8 +109,17 @@ export function FloatingAiRulesWidget() {
 
   const gameSystem: GameSystem = manualSystem || activeMatch?.gameSystem || workspaceSystem;
   const gameLabel =
-    gameSystem === 'w40k_11e' ? 'Warhammer 40k (11th)' : 'StarCraft: TMG';
-  const quickPrompts = gameSystem === 'w40k_11e' ? W40K_QUICK_PROMPTS : SC_QUICK_PROMPTS;
+    gameSystem === 'necromunda'
+      ? 'Necromunda (Underhive)'
+      : gameSystem === 'w40k_11e'
+        ? 'Warhammer 40k (11th)'
+        : 'StarCraft: TMG';
+  const quickPrompts =
+    gameSystem === 'necromunda'
+      ? NECRO_QUICK_PROMPTS
+      : gameSystem === 'w40k_11e'
+        ? W40K_QUICK_PROMPTS
+        : SC_QUICK_PROMPTS;
 
   const handleAsk = async (promptText?: string) => {
     const q = (promptText ?? question).trim();
@@ -130,6 +146,7 @@ export function FloatingAiRulesWidget() {
                     ? activeMatch.p1Name
                     : activeMatch.p2Name,
                 phaseOrStep:
+                  activeMatch.necromundaState?.phase ||
                   activeMatch.starcraftState?.currentGuidedStep ||
                   activeMatch.w40kState?.phase ||
                   'General Play',
@@ -266,7 +283,22 @@ export function FloatingAiRulesWidget() {
                     : 'text-slate-400 hover:text-white'
                 }`}
               >
-                Warhammer 40k
+                WH40k
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setManualSystem('necromunda');
+                  setResult(null);
+                  setError(null);
+                }}
+                className={`flex-1 py-1 rounded-sm font-mono text-[10px] font-bold uppercase transition-colors ${
+                  gameSystem === 'necromunda'
+                    ? 'bg-orange-500/25 text-orange-300 border border-orange-500/50'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Necromunda
               </button>
             </div>
 

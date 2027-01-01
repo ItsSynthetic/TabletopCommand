@@ -83,13 +83,17 @@ export async function POST(req: Request) {
 
     const now = new Date().toISOString();
     const p1Vp =
-      match.gameSystem === 'w40k_11e' && match.w40kState
-        ? getW40kTotalVp(match.w40kState, 1)
-        : match.starcraftState?.p1Vp ?? 0;
+      match.gameSystem === 'necromunda' && match.necromundaState
+        ? match.necromundaState.p1Vp
+        : match.gameSystem === 'w40k_11e' && match.w40kState
+          ? getW40kTotalVp(match.w40kState, 1)
+          : match.starcraftState?.p1Vp ?? 0;
     const p2Vp =
-      match.gameSystem === 'w40k_11e' && match.w40kState
-        ? getW40kTotalVp(match.w40kState, 2)
-        : match.starcraftState?.p2Vp ?? 0;
+      match.gameSystem === 'necromunda' && match.necromundaState
+        ? match.necromundaState.p2Vp
+        : match.gameSystem === 'w40k_11e' && match.w40kState
+          ? getW40kTotalVp(match.w40kState, 2)
+          : match.starcraftState?.p2Vp ?? 0;
 
     if (env.DB) {
       await env.DB.prepare(

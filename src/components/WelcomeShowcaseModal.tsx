@@ -80,6 +80,7 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
 
   const activeDef = getGameSystemDef(selectedSystem);
   const is40k = selectedSystem === 'w40k_11e';
+  const isNecro = selectedSystem === 'necromunda';
 
   return (
     <div
@@ -112,9 +113,11 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
           <div
             className="immersive-only absolute inset-0"
             style={{
-              background: is40k
-                ? 'linear-gradient(180deg, rgba(11,8,6,0.65) 0%, rgba(16,12,9,0.96) 100%)'
-                : 'linear-gradient(180deg, rgba(8,12,18,0.62) 0%, rgba(13,18,26,0.96) 100%)',
+              background: isNecro
+                ? 'linear-gradient(180deg, rgba(16,9,6,0.62) 0%, rgba(12,9,7,0.96) 100%)'
+                : is40k
+                  ? 'linear-gradient(180deg, rgba(11,8,6,0.65) 0%, rgba(16,12,9,0.96) 100%)'
+                  : 'linear-gradient(180deg, rgba(8,12,18,0.62) 0%, rgba(13,18,26,0.96) 100%)',
             }}
           />
           <div className="relative z-10">
@@ -165,6 +168,7 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
               {enabledGames.map((game) => {
                 const isSelected = selectedSystem === game.id;
                 const isAmber = game.accent === 'amber';
+                const isOrange = game.accent === 'orange';
                 return (
                   <button
                     key={game.id}
@@ -172,9 +176,11 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                     onClick={() => handleChooseGame(game.id)}
                     className={`p-3.5 rounded-sm border text-left transition-all flex flex-col justify-between ${
                       isSelected
-                        ? isAmber
-                          ? 'bg-[#261e14] border-[#d99b26] ring-1 ring-[#d99b26]/50'
-                          : 'bg-[#102430] border-cyan-400 ring-1 ring-cyan-400/50'
+                        ? isOrange
+                          ? 'bg-[#2a170c] border-orange-500 ring-1 ring-orange-500/50'
+                          : isAmber
+                            ? 'bg-[#261e14] border-[#d99b26] ring-1 ring-[#d99b26]/50'
+                            : 'bg-[#102430] border-cyan-400 ring-1 ring-cyan-400/50'
                         : 'bg-[#11151b] border-[#2b3440] hover:bg-[#191f28] hover:border-[#3e4b5b]'
                     }`}
                   >
@@ -182,12 +188,16 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                       <div className="flex items-center space-x-2.5">
                         <div
                           className={`flex h-9 w-9 items-center justify-center rounded-sm border shrink-0 ${
-                            isAmber
-                              ? 'bg-[#2a2117] border-[#d99b26]/50 text-[#d99b26]'
-                              : 'bg-[#122533] border-cyan-500/40 text-cyan-400'
+                            isOrange
+                              ? 'bg-[#2b160a] border-orange-500/50 text-orange-400'
+                              : isAmber
+                                ? 'bg-[#2a2117] border-[#d99b26]/50 text-[#d99b26]'
+                                : 'bg-[#122533] border-cyan-500/40 text-cyan-400'
                           }`}
                         >
-                          {game.id === 'w40k_11e' ? (
+                          {game.id === 'necromunda' ? (
+                            <Flame className="h-4 w-4" />
+                          ) : game.id === 'w40k_11e' ? (
                             <Shield className="h-4 w-4" />
                           ) : (
                             <Radio className="h-4 w-4" />
@@ -199,7 +209,7 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                           </span>
                           <span
                             className={`text-[10px] font-mono font-semibold ${
-                              isAmber ? 'text-[#f0be59]' : 'text-cyan-300'
+                              isOrange ? 'text-orange-300' : isAmber ? 'text-[#f0be59]' : 'text-cyan-300'
                             }`}
                           >
                             {game.edition}
@@ -210,7 +220,7 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                       {isSelected && (
                         <CheckCircle2
                           className={`h-4 w-4 shrink-0 ${
-                            isAmber ? 'text-[#d99b26]' : 'text-cyan-400'
+                            isOrange ? 'text-orange-400' : isAmber ? 'text-[#d99b26]' : 'text-cyan-400'
                           }`}
                         />
                       )}
@@ -239,16 +249,45 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                 </span>
               </div>
               <h3 className="text-sm font-black text-white">
-                {is40k ? '5-Phase & S vs T Resolver' : 'Turn-by-Turn Action Resolver'}
+                {isNecro
+                  ? 'Activations, Pinning & Injury Dice'
+                  : is40k
+                    ? '5-Phase & S vs T Resolver'
+                    : 'Turn-by-Turn Action Resolver'}
               </h3>
               <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                {is40k
-                  ? 'Command CP, Battle-shock tests, Shooting & Melee S vs T math, Cover AP 0 rules, and Fights First ordering.'
-                  : 'Auto-calculates AoE tokens, Surge spending, Shield Recharge, and Rapid Regen without flipping rulebooks.'}
+                {isNecro
+                  ? 'Priority roll-offs, 2-Action fighter activations, Group Activation chains, Ammo checks, Flesh Wounds & Bottle Tests.'
+                  : is40k
+                    ? 'Command CP, Battle-shock tests, Shooting & Melee S vs T math, Cover AP 0 rules, and Fights First ordering.'
+                    : 'Auto-calculates AoE tokens, Surge spending, Shield Recharge, and Rapid Regen without flipping rulebooks.'}
               </p>
             </div>
 
-            {is40k ? (
+            {isNecro ? (
+              <div className="rounded-sm bg-[#181e26] border border-[#2f3a47] p-2.5 space-y-1.5 font-mono text-[10px]">
+                <div className="flex items-center justify-between text-orange-300 font-bold">
+                  <span className="flex items-center space-x-1">
+                    <Flame className="h-3 w-3 text-orange-400" />
+                    <span>Plasma Gun (S7 AP-2 D2)</span>
+                  </span>
+                  <span className="text-lime-400">Pinned + 2 Injury</span>
+                </div>
+                <div className="flex items-center justify-between text-slate-300">
+                  <span>Bottle Test: D6 + 2 ≤ 7</span>
+                  <span className="px-1.5 py-0.5 rounded-sm bg-orange-950/70 border border-orange-500/40 text-orange-300">
+                    Pass ≤ 5
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-lime-300 pt-1 border-t border-[#26303c]">
+                  <span className="flex items-center space-x-1">
+                    <MapIcon className="h-3 w-3" />
+                    <span>Zone Mortalis Tiles</span>
+                  </span>
+                  <span>Group Act (2)</span>
+                </div>
+              </div>
+            ) : is40k ? (
               <div className="rounded-sm bg-[#181e26] border border-[#2f3a47] p-2.5 space-y-1.5 font-mono text-[10px]">
                 <div className="flex items-center justify-between text-amber-300 font-bold">
                   <span className="flex items-center space-x-1">
@@ -307,16 +346,39 @@ export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: Welcom
                 <Layers className="h-3.5 w-3.5 text-sky-400" />
               </div>
               <h3 className="text-sm font-black text-white">
-                {is40k ? 'Expandable 40k Roster Builder' : 'Strict Army Builder & Portraits'}
+                {isNecro
+                  ? '8-Gang Underhive Forge (Cr)'
+                  : is40k
+                    ? 'Expandable 40k Roster Builder'
+                    : 'Strict Army Builder & Portraits'}
               </h3>
               <p className="text-[11px] text-slate-400 mt-1 leading-relaxed">
-                {is40k
-                  ? '8 core factions, Detachments, Rule-of-3 & Warlord checks — plus Custom Units & BattleScribe/JSON imports.'
-                  : 'Enforces mineral caps, single-faction rules, and Unique Hero limits — with custom faction portraits.'}
+                {isNecro
+                  ? 'House Escher, Goliath, Van Saar, Orlock, Cawdor, Delaque, Enforcers & Corpse Grinders with Hierarchy & Credits checks.'
+                  : is40k
+                    ? '8 core factions, Detachments, Rule-of-3 & Warlord checks — plus Custom Units & BattleScribe/JSON imports.'
+                    : 'Enforces mineral caps, single-faction rules, and Unique Hero limits — with custom faction portraits.'}
               </p>
             </div>
 
-            {is40k ? (
+            {isNecro ? (
+              <div className="rounded-sm bg-[#181e26] border border-[#2f3a47] p-2.5 space-y-2 font-mono text-[10px]">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-white">Sump Vipers (Escher)</span>
+                  <span className="text-lime-400 font-bold">995 / 1000 Cr</span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-[#0f1318] overflow-hidden">
+                  <div className="h-full w-[99%] bg-gradient-to-r from-orange-500 to-lime-400" />
+                </div>
+                <div className="flex items-center justify-between text-slate-300 pt-0.5">
+                  <span>Leader · Gang Hierarchy</span>
+                  <span className="text-lime-300 flex items-center space-x-1">
+                    <CheckCircle2 className="h-3 w-3" />
+                    <span>7 Fighters Legal</span>
+                  </span>
+                </div>
+              </div>
+            ) : is40k ? (
               <div className="rounded-sm bg-[#181e26] border border-[#2f3a47] p-2.5 space-y-2 font-mono text-[10px]">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-white">Gladius Task Force</span>

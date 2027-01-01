@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Shield,
   Radio,
+  Flame,
   Swords,
   Sparkles,
   ArrowRight,
@@ -29,10 +30,12 @@ import {
 import {
   SAMPLE_W40K_ARMIES,
   SAMPLE_STARCRAFT_ARMIES,
+  SAMPLE_NECROMUNDA_GANGS,
   createDemoMatchRoom,
 } from '@/lib/seedData';
 import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
+import { createInitialNecromundaState } from '@/lib/necromundaEngine';
 import {
   GAME_CHANGED_EVENT,
   VISUAL_MODE_CHANGED_EVENT,
@@ -102,6 +105,7 @@ export default function HomePage() {
 
   const activeGameDef = getGameSystemDef(selectedSystem);
   const is40k = selectedSystem === 'w40k_11e';
+  const isNecro = selectedSystem === 'necromunda';
   const isSimple = visualMode === 'simple';
 
   const filteredRecentMatches =
@@ -148,8 +152,8 @@ export default function HomePage() {
       depthModeP2: chosenMode,
       p1Name: hostName,
       p2Name: 'Waiting for Opponent...',
-      p1Faction: is40k ? 'Adeptus Astartes' : 'Terran',
-      p2Faction: is40k ? 'Necrons' : 'Zerg',
+      p1Faction: isNecro ? 'House Escher' : is40k ? 'Adeptus Astartes' : 'Terran',
+      p2Faction: isNecro ? 'House Goliath' : is40k ? 'Necrons' : 'Zerg',
       elapsedSeconds: 0,
       timerRunning: true,
       p1TimerSeconds: 3600,
@@ -157,7 +161,7 @@ export default function HomePage() {
       timerActive: false,
       currentTurnTimerActivePlayer: 1,
       roundNumber: 1,
-      maxRounds: 5,
+      maxRounds: isNecro ? 6 : 5,
       w40kState: is40k
         ? createInitialW40kState(
             chosenMode === 'guided' ? [] : SAMPLE_W40K_ARMIES[0].units,
@@ -166,8 +170,22 @@ export default function HomePage() {
             chosenMode !== 'guided'
           )
         : undefined,
-      starcraftState: !is40k
-        ? createInitialStarCraftState(initialP1Units, initialP2Units, 1000, chosenMode !== 'guided')
+      starcraftState:
+        !is40k && !isNecro
+          ? createInitialStarCraftState(
+              initialP1Units,
+              initialP2Units,
+              1000,
+              chosenMode !== 'guided'
+            )
+          : undefined,
+      necromundaState: isNecro
+        ? createInitialNecromundaState(
+            chosenMode === 'guided' ? [] : SAMPLE_NECROMUNDA_GANGS[0].fighters,
+            chosenMode === 'guided' ? [] : SAMPLE_NECROMUNDA_GANGS[1].fighters,
+            1000,
+            chosenMode !== 'guided'
+          )
         : undefined,
       logs: [
         {
@@ -203,13 +221,16 @@ export default function HomePage() {
   };
 
   const handleLaunchDemo = (system: GameSystem) => {
-    const code = system === 'w40k_11e' ? 'WAAAGH-42' : 'ZERG-89';
+    const code =
+      system === 'necromunda' ? 'HIVE-13' : system === 'w40k_11e' ? 'WAAAGH-42' : 'ZERG-89';
     const demo = createDemoMatchRoom(code, system);
     saveMatch(demo);
     router.push(`/match/${code}`);
   };
 
-  const primaryCtaClasses = is40k
+  const primaryCtaClasses = isNecro
+    ? 'bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 hover:brightness-110 text-[#120a05] shadow-[0_8px_28px_rgba(249,115,22,0.38)]'
+    : is40k
     ? 'bg-gradient-to-r from-[#d99b26] via-[#ebb74d] to-[#c98b18] hover:brightness-110 text-[#110c07] shadow-[0_8px_28px_rgba(217,155,38,0.35)]'
     : 'bg-gradient-to-r from-cyan-400 via-sky-400 to-cyan-500 hover:brightness-110 text-[#051018] shadow-[0_8px_28px_rgba(56,189,248,0.32)]';
 
@@ -234,9 +255,11 @@ export default function HomePage() {
           <div
             className="absolute inset-0"
             style={{
-              background: is40k
-                ? 'linear-gradient(180deg, rgba(11,8,6,0.32) 0%, rgba(11,8,6,0.62) 55%, #0b0806 100%), linear-gradient(95deg, rgba(11,8,6,0.92) 0%, rgba(11,8,6,0.62) 50%, rgba(11,8,6,0.12) 100%)'
-                : 'linear-gradient(180deg, rgba(8,12,18,0.3) 0%, rgba(8,12,18,0.62) 55%, #080c12 100%), linear-gradient(95deg, rgba(8,12,18,0.92) 0%, rgba(8,12,18,0.58) 50%, rgba(8,12,18,0.12) 100%)',
+              background: isNecro
+                ? 'linear-gradient(180deg, rgba(12,9,7,0.34) 0%, rgba(12,9,7,0.66) 55%, #0c0907 100%), linear-gradient(95deg, rgba(12,9,7,0.95) 0%, rgba(12,9,7,0.68) 52%, rgba(12,9,7,0.14) 100%)'
+                : is40k
+                ? 'linear-gradient(180deg, rgba(11,8,6,0.34) 0%, rgba(11,8,6,0.66) 55%, #0b0806 100%), linear-gradient(95deg, rgba(11,8,6,0.95) 0%, rgba(11,8,6,0.68) 52%, rgba(11,8,6,0.14) 100%)'
+                : 'linear-gradient(180deg, rgba(8,12,18,0.3) 0%, rgba(8,12,18,0.64) 55%, #080c12 100%), linear-gradient(95deg, rgba(8,12,18,0.94) 0%, rgba(8,12,18,0.62) 52%, rgba(8,12,18,0.12) 100%)',
             }}
           />
 
@@ -266,12 +289,20 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <span
                   className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${
-                    is40k
+                    isNecro
+                      ? 'border-orange-500/50 text-orange-300'
+                      : is40k
                       ? 'border-[#d99b26]/50 text-[#f0c05a]'
                       : 'border-cyan-400/50 text-cyan-300'
                   }`}
                 >
-                  {is40k ? <Shield className="h-3.5 w-3.5" /> : <Radio className="h-3.5 w-3.5" />}
+                  {isNecro ? (
+                    <Flame className="h-3.5 w-3.5" />
+                  ) : is40k ? (
+                    <Shield className="h-3.5 w-3.5" />
+                  ) : (
+                    <Radio className="h-3.5 w-3.5" />
+                  )}
                   <span>{activeGameDef.edition}</span>
                 </span>
                 <span className="px-2 py-0.5 rounded bg-[#d99b26] text-[#101418] font-mono text-[9px] font-black uppercase tracking-widest">
@@ -279,11 +310,15 @@ export default function HomePage() {
                 </span>
               </div>
 
-              <h1 className="world-display-title text-4xl sm:text-6xl font-black uppercase text-white leading-[0.98] drop-shadow-[0_4px_24px_rgba(0,0,0,0.85)]">
+              <h1
+                className={`world-display-title text-4xl sm:text-5xl lg:text-6xl uppercase text-white leading-[1.15] tracking-normal drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)] ${
+                  is40k ? 'font-bold' : 'font-black'
+                }`}
+              >
                 {activeGameDef.name}
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-200/90 max-w-xl leading-relaxed drop-shadow">
+              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed pt-0.5">
                 {activeGameDef.description}
               </p>
 
@@ -311,7 +346,7 @@ export default function HomePage() {
                     type="text"
                     value={roomCodeInput}
                     onChange={(e) => setRoomCodeInput(e.target.value)}
-                    placeholder={is40k ? 'WAAAGH-42' : 'ZERG-89'}
+                    placeholder={isNecro ? 'HIVE-13' : is40k ? 'WAAAGH-42' : 'ZERG-89'}
                     aria-label="Enter room code to join"
                     className="w-32 sm:w-36 px-2.5 py-3 bg-transparent font-mono text-xs text-white placeholder-white/45 uppercase focus:outline-none"
                   />
@@ -330,7 +365,9 @@ export default function HomePage() {
                   className="inline-flex items-center space-x-2 px-4 py-3.5 rounded-md bg-black/55 hover:bg-black/75 backdrop-blur-md border border-white/20 hover:border-white/40 font-mono text-xs font-bold uppercase tracking-wider text-white transition-all"
                 >
                   <PlayCircle
-                    className={`h-4 w-4 ${is40k ? 'text-[#f0c05a]' : 'text-cyan-300'}`}
+                    className={`h-4 w-4 ${
+                      isNecro ? 'text-orange-400' : is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
+                    }`}
                   />
                   <span>{activeGameDef.demoLabel}</span>
                 </button>
@@ -357,6 +394,7 @@ export default function HomePage() {
                     enabledGames.map((game) => {
                       const active = game.id === selectedSystem;
                       const gAmber = game.accent === 'amber';
+                      const gOrange = game.accent === 'orange';
                       return (
                         <button
                           key={game.id}
@@ -364,13 +402,17 @@ export default function HomePage() {
                           onClick={() => handleSelectGame(game.id)}
                           className={`inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full text-xs font-mono font-bold backdrop-blur-md border transition-all ${
                             active
-                              ? gAmber
+                              ? gOrange
+                                ? 'bg-orange-500/25 text-orange-200 border-orange-400'
+                                : gAmber
                                 ? 'bg-[#d99b26]/25 text-[#f7d281] border-[#d99b26]'
                                 : 'bg-cyan-500/25 text-cyan-200 border-cyan-400'
                               : 'bg-black/45 text-slate-300 border-white/15 hover:bg-black/70 hover:text-white'
                           }`}
                         >
-                          {game.id === 'w40k_11e' ? (
+                          {game.id === 'necromunda' ? (
+                            <Flame className="h-3.5 w-3.5" />
+                          ) : game.id === 'w40k_11e' ? (
                             <Shield className="h-3.5 w-3.5" />
                           ) : (
                             <Radio className="h-3.5 w-3.5" />
@@ -462,7 +504,7 @@ export default function HomePage() {
                 setDepthMode('guided');
                 launchNewTable('guided');
               }}
-              className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5"
+              className="cinematic-tile group min-h-[12rem] rounded-xl text-left flex flex-col justify-end p-5"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -470,22 +512,22 @@ export default function HomePage() {
                 alt="Guided Battle Assistant"
                 className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/15" />
-              <div className="relative z-10 space-y-1">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/15" />
+              <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span
                     className={`font-mono text-[10px] font-bold uppercase tracking-widest ${
-                      is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
+                      isNecro ? 'text-orange-300' : is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
                     }`}
                   >
                     Recommended · Step-by-Step
                   </span>
                   <Crosshair className="h-4 w-4 text-white/70 group-hover:translate-x-0.5 transition-transform" />
                 </div>
-                <h2 className="world-display-title text-lg font-black text-white uppercase">
+                <h2 className="world-display-title text-lg font-bold text-white uppercase leading-snug">
                   Guided Battle Assistant
                 </h2>
-                <p className="text-xs text-slate-300 line-clamp-2">
+                <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
                   {activeGameDef.playModeSummary.guided}
                 </p>
               </div>
@@ -494,7 +536,7 @@ export default function HomePage() {
             {/* Tile 2: Army Forge & Saved Lists */}
             <Link
               href="/armies"
-              className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5"
+              className="cinematic-tile group min-h-[12rem] rounded-xl text-left flex flex-col justify-end p-5"
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
@@ -502,19 +544,21 @@ export default function HomePage() {
                 alt="Army Forge"
                 className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/50 to-black/15" />
-              <div className="relative z-10 space-y-1">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/15" />
+              <div className="relative z-10 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-emerald-300">
-                    Roster Forge · Cloud Synced
+                    {isNecro ? 'Gang Roster Forge · Cloud Synced' : 'Roster Forge · Cloud Synced'}
                   </span>
                   <Layers className="h-4 w-4 text-white/70 group-hover:translate-x-0.5 transition-transform" />
                 </div>
-                <h2 className="world-display-title text-lg font-black text-white uppercase">
-                  My Saved Armies
+                <h2 className="world-display-title text-lg font-bold text-white uppercase leading-snug">
+                  {isNecro ? 'My Underhive Gangs' : 'My Saved Armies'}
                 </h2>
-                <p className="text-xs text-slate-300 line-clamp-2">
-                  {is40k
+                <p className="text-xs text-slate-300 leading-relaxed line-clamp-2">
+                  {isNecro
+                    ? 'Recruit 8 iconic Underhive gangs (Escher, Goliath, Van Saar, Orlock & more) with Credits & Gang Hierarchy checks.'
+                    : is40k
                     ? 'Build validated lists across 8+ factions, Custom Units & BattleScribe / JSON imports.'
                     : 'Build validated Terran, Zerg & Protoss strike forces with instant 1-tap table load.'}
                 </p>
@@ -522,20 +566,20 @@ export default function HomePage() {
             </Link>
 
             {/* Tile 3: Fast Table Scorekeeper & Quick Log */}
-            <div className="cinematic-tile group h-44 rounded-xl text-left flex flex-col justify-end p-5">
+            <div className="cinematic-tile group min-h-[12rem] rounded-xl text-left flex flex-col justify-end p-5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeGameDef.artwork.heroBackdrop}
                 alt="Scorekeeper & Quick Log"
                 className="absolute inset-0 h-full w-full object-cover object-right group-hover:scale-105 transition-transform duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/60 to-black/25" />
-              <div className="relative z-10 space-y-2">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/65 to-black/25" />
+              <div className="relative z-10 space-y-2.5">
                 <div>
                   <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-amber-300">
                     Veteran &amp; Club Play
                   </span>
-                  <h2 className="world-display-title text-lg font-black text-white uppercase">
+                  <h2 className="world-display-title text-lg font-bold text-white uppercase leading-snug">
                     Scorekeeper &amp; Quick Log
                   </h2>
                 </div>
@@ -570,7 +614,9 @@ export default function HomePage() {
               <div className="flex items-center space-x-3">
                 <div
                   className={`flex h-9 w-9 items-center justify-center rounded-md border ${
-                    is40k
+                    isNecro
+                      ? 'bg-[#2b170c] border-orange-500/50 text-orange-400'
+                      : is40k
                       ? 'bg-[#2a2013] border-[#d99b26]/50 text-[#f0c05a]'
                       : 'bg-[#0e2230] border-cyan-400/40 text-cyan-300'
                   }`}
@@ -578,7 +624,7 @@ export default function HomePage() {
                   <SlidersHorizontal className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="world-display-title text-base font-black uppercase tracking-wider text-white">
+                  <h2 className="world-display-title text-base font-bold uppercase tracking-wider text-white">
                     Configure &amp; Launch Table
                   </h2>
                   <p className="text-xs text-slate-400">
@@ -634,7 +680,9 @@ export default function HomePage() {
                       onClick={() => setDepthMode(mode.id as DepthMode)}
                       className={`p-3.5 rounded-lg border text-left transition-all flex flex-col justify-between ${
                         depthMode === mode.id
-                          ? is40k
+                          ? isNecro
+                            ? 'border-orange-500 bg-orange-500/10 text-white ring-1 ring-orange-500/30'
+                            : is40k
                             ? 'border-[#d99b26] bg-[#d99b26]/10 text-white ring-1 ring-[#d99b26]/30'
                             : 'border-cyan-400 bg-cyan-500/10 text-white ring-1 ring-cyan-400/30'
                           : 'border-white/10 bg-black/30 text-slate-400 hover:bg-white/[0.05] hover:border-white/25'
@@ -726,7 +774,13 @@ export default function HomePage() {
               <form onSubmit={handleJoinMatch} className="space-y-3">
                 <input
                   type="text"
-                  placeholder={is40k ? 'e.g. WAAAGH-42 or NECRON-17' : 'e.g. ZERG-89 or RAYNOR-42'}
+                  placeholder={
+                    isNecro
+                      ? 'e.g. HIVE-13 or ESCHER-44'
+                      : is40k
+                      ? 'e.g. WAAAGH-42 or NECRON-17'
+                      : 'e.g. ZERG-89 or RAYNOR-42'
+                  }
                   value={roomCodeInput}
                   onChange={(e) => setRoomCodeInput(e.target.value)}
                   className="w-full rounded-md border border-white/15 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 uppercase font-mono focus:border-[#d99b26] focus:outline-none"
@@ -817,12 +871,18 @@ export default function HomePage() {
                   </span>
                   <span
                     className={`text-[9px] font-bold px-2 py-0.5 rounded ${
-                      m.gameSystem === 'w40k_11e'
+                      m.gameSystem === 'necromunda'
+                        ? 'bg-orange-950/80 text-orange-300 border border-orange-700/60'
+                        : m.gameSystem === 'w40k_11e'
                         ? 'bg-amber-950/80 text-amber-300 border border-amber-700/60'
                         : 'bg-cyan-950/80 text-cyan-300 border border-cyan-700/60'
                     }`}
                   >
-                    {m.gameSystem === 'w40k_11e' ? '40k 11th' : 'SC: TMG'}
+                    {m.gameSystem === 'necromunda'
+                      ? 'Necromunda'
+                      : m.gameSystem === 'w40k_11e'
+                      ? '40k 11th'
+                      : 'SC: TMG'}
                   </span>
                 </div>
 

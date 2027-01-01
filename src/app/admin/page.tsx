@@ -27,6 +27,7 @@ import {
   Search,
   Activity,
   Gamepad2,
+  Flame,
 } from 'lucide-react';
 
 interface AdminUserRow {
@@ -260,8 +261,14 @@ export default function AdminPage() {
     {
       key: 'enableW40k',
       label: 'Warhammer 40,000 Mode',
-      desc: 'Unlocks Warhammer 40k (11th Edition) alongside StarCraft: TMG (off during SC:TMG Beta).',
+      desc: 'Unlocks Warhammer 40k (11th Edition) alongside StarCraft: TMG.',
       icon: Swords,
+    },
+    {
+      key: 'enableNecromunda',
+      label: 'Necromunda (Underhive) Mode',
+      desc: 'Unlocks Necromunda gang builder, Underhive map guide, Injury Dice & Bottle Test companion.',
+      icon: Flame,
     },
   ];
 

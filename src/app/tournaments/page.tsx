@@ -152,8 +152,15 @@ export default function TournamentsPage() {
           id: `p_1_${Date.now()}`,
           name: user?.username || user?.displayName || 'Player 1',
           realName: user?.realName,
-          faction: gameSystem === 'w40k_11e' ? 'Adeptus Astartes' : 'Terran',
-          rosterSummary: `Submitted Roster (${pointsCap} ${gameSystem === 'w40k_11e' ? 'pts' : 'M'})`,
+          faction:
+            gameSystem === 'necromunda'
+              ? 'House Escher'
+              : gameSystem === 'w40k_11e'
+                ? 'Adeptus Astartes'
+                : 'Terran',
+          rosterSummary: `Submitted Roster (${pointsCap} ${
+            gameSystem === 'necromunda' ? 'Cr' : gameSystem === 'w40k_11e' ? 'pts' : 'M'
+          })`,
           rosterPointsOrMinerals: pointsCap,
           rosterLocked: true,
           wins: 0,
@@ -194,7 +201,13 @@ export default function TournamentsPage() {
             id: `reg_${Date.now()}`,
             name: user?.username || user?.displayName || 'Commander',
             realName: user?.realName,
-            faction: army?.faction || (t.gameSystem === 'starcraft_tmg' ? 'Terran' : 'Adeptus Astartes'),
+            faction:
+              army?.faction ||
+              (t.gameSystem === 'necromunda'
+                ? 'House Escher'
+                : t.gameSystem === 'starcraft_tmg'
+                  ? 'Terran'
+                  : 'Adeptus Astartes'),
             rosterSummary: army ? `${army.name} (${army.cap})` : 'Registered List',
             rosterPointsOrMinerals: army?.cap || t.pointsCap,
             rosterLocked: true,
@@ -218,6 +231,7 @@ export default function TournamentsPage() {
 
   const renderTournamentCard = (t: Tournament, isLocal: boolean) => {
     const is40k = t.gameSystem === 'w40k_11e';
+    const isNecro = t.gameSystem === 'necromunda';
     return (
       <div
         key={t.id}
@@ -230,12 +244,14 @@ export default function TournamentsPage() {
             <div className="flex items-center space-x-2">
               <span
                 className={`text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-sm border ${
-                  is40k
-                    ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
-                    : 'border-cyan-500/40 bg-cyan-950/40 text-cyan-300'
+                  isNecro
+                    ? 'border-orange-500/40 bg-orange-950/40 text-orange-300'
+                    : is40k
+                      ? 'border-amber-500/40 bg-amber-950/40 text-amber-300'
+                      : 'border-cyan-500/40 bg-cyan-950/40 text-cyan-300'
                 }`}
               >
-                {is40k ? 'Warhammer 40k' : 'StarCraft: TMG'}
+                {isNecro ? 'Necromunda' : is40k ? 'Warhammer 40k' : 'StarCraft: TMG'}
               </span>
               {isLocal && (
                 <span className="text-[10px] font-mono font-black uppercase px-2 py-0.5 rounded-sm bg-emerald-950 text-[#38f288] border border-emerald-500/40">
@@ -278,7 +294,7 @@ export default function TournamentsPage() {
             <div>
               <span className="text-[10px] font-mono text-slate-500 uppercase block">Cap</span>
               <span className="text-xs font-mono font-bold text-amber-400">
-                {t.pointsCap} {is40k ? 'pts' : 'M'}
+                {t.pointsCap} {isNecro ? 'Cr' : is40k ? 'pts' : 'M'}
               </span>
             </div>
             <div>
@@ -521,11 +537,16 @@ export default function TournamentsPage() {
                   >
                     <option value="starcraft_tmg">StarCraft: TMG</option>
                     {ENABLE_W40K_MODE && <option value="w40k_11e">Warhammer 40k (11th Ed)</option>}
+                    <option value="necromunda">Necromunda (Underhive)</option>
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs text-slate-300 mb-1">
-                    {gameSystem === 'w40k_11e' ? 'Points Cap' : 'Mineral Cap'}
+                    {gameSystem === 'necromunda'
+                      ? 'Credits Cap (Cr)'
+                      : gameSystem === 'w40k_11e'
+                        ? 'Points Cap'
+                        : 'Mineral Cap'}
                   </label>
                   <input
                     type="number"
@@ -609,7 +630,11 @@ export default function TournamentsPage() {
             </h3>
             <p className="text-xs text-slate-400">
               {registeringTourney.location} • Cap: {registeringTourney.pointsCap}{' '}
-              {registeringTourney.gameSystem === 'starcraft_tmg' ? 'Minerals' : 'pts'}
+              {registeringTourney.gameSystem === 'necromunda'
+                ? 'Credits'
+                : registeringTourney.gameSystem === 'starcraft_tmg'
+                  ? 'Minerals'
+                  : 'pts'}
             </p>
             <form onSubmit={handleConfirmRegistration} className="space-y-3">
               <div>

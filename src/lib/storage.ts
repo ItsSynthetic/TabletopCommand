@@ -16,6 +16,7 @@ import {
 import { SAMPLE_CLUBS, SAMPLE_TOURNAMENTS, SAMPLE_W40K_ARMIES, createDemoMatchRoom } from './seedData';
 import { createInitialW40kState, getW40kTotalVp } from './w40kEngine';
 import { createInitialStarCraftState } from './starcraftEngine';
+import { createInitialNecromundaState } from './necromundaEngine';
 
 const MATCHES_KEY = 'tabletop_command_matches';
 const CLUBS_KEY = 'tabletop_command_clubs';
@@ -55,6 +56,7 @@ export function getSavedMatches(): Record<string, MatchRoom> {
       const initial: Record<string, MatchRoom> = {
         'WAAAGH-42': createDemoMatchRoom('WAAAGH-42', 'w40k_11e'),
         'ZERG-89': createDemoMatchRoom('ZERG-89', 'starcraft_tmg'),
+        'HIVE-13': createDemoMatchRoom('HIVE-13', 'necromunda'),
       };
       saveAllMatches(initial);
       return initial;
@@ -92,6 +94,11 @@ export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
     saveMatch(demo);
     return demo;
   }
+  if (normalized === 'HIVE-13' || normalized === 'DEMO-NECRO') {
+    const demo = createDemoMatchRoom('HIVE-13', 'necromunda');
+    saveMatch(demo);
+    return demo;
+  }
 
   // Auto-initialize a fresh room if navigated directly to an unknown code
   const isSc = [
@@ -106,7 +113,19 @@ export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
     'VALKYRIE',
     'SIEGE',
   ].some((p) => normalized.startsWith(p));
-  const system = isSc ? 'starcraft_tmg' : 'w40k_11e';
+  const isNecro = [
+    'HIVE',
+    'SUMP',
+    'ESCHER',
+    'GOLIATH',
+    'ORLOCK',
+    'VANSAAR',
+    'CAWDOR',
+    'DELAQUE',
+    'DOME',
+    'SPIRES',
+  ].some((p) => normalized.startsWith(p));
+  const system: GameSystem = isNecro ? 'necromunda' : isSc ? 'starcraft_tmg' : 'w40k_11e';
   const freshRoom: MatchRoom = {
     id: `room_${normalized}_${Date.now()}`,
     roomCode: normalized,
@@ -116,17 +135,18 @@ export function getMatchByRoomCode(roomCode: string): MatchRoom | null {
     depthModeP2: 'guided',
     p1Name: 'Player 1',
     p2Name: 'Player 2',
-    p1Faction: isSc ? 'Protoss' : 'Adeptus Astartes',
-    p2Faction: isSc ? 'Zerg' : 'Necrons',
+    p1Faction: isNecro ? 'House Escher' : isSc ? 'Protoss' : 'Adeptus Astartes',
+    p2Faction: isNecro ? 'House Goliath' : isSc ? 'Zerg' : 'Necrons',
     elapsedSeconds: 0,
     timerRunning: true,
     p1TimerSeconds: 3600,
     p2TimerSeconds: 3600,
     currentTurnTimerActivePlayer: 1,
     roundNumber: 1,
-    maxRounds: 5,
-    w40kState: !isSc ? createInitialW40kState([], [], 2000, false) : undefined,
-    starcraftState: isSc ? createInitialStarCraftState([], [], 1000, false) : undefined,
+    maxRounds: isNecro ? 6 : 5,
+    w40kState: system === 'w40k_11e' ? createInitialW40kState([], [], 2000, false) : undefined,
+    starcraftState: system === 'starcraft_tmg' ? createInitialStarCraftState([], [], 1000, false) : undefined,
+    necromundaState: system === 'necromunda' ? createInitialNecromundaState([], [], 1000, false) : undefined,
     logs: [],
     sharedRefereeChat: [],
     verified: false,
@@ -166,7 +186,13 @@ export function saveMatch(match: MatchRoom): void {
           p2Faction: match.p2Faction || null,
           winner:
             match.status === 'completed'
-              ? match.gameSystem === 'w40k_11e' && match.w40kState
+              ? match.gameSystem === 'necromunda' && match.necromundaState
+                ? match.necromundaState.p1Vp > match.necromundaState.p2Vp
+                  ? match.p1Name
+                  : match.necromundaState.p2Vp > match.necromundaState.p1Vp
+                  ? match.p2Name
+                  : 'Draw'
+                : match.gameSystem === 'w40k_11e' && match.w40kState
                 ? (() => {
                     const p1 = getW40kTotalVp(match.w40kState, 1);
                     const p2 = getW40kTotalVp(match.w40kState, 2);
@@ -215,12 +241,14 @@ export function deleteMatch(roomCode: string): void {
   }
 }
 
-// Generate human-readable room codes (e.g. TERRAN-42, NECRON-07, ORK-99)
-export function generateRandomRoomCode(system: 'w40k_11e' | 'starcraft_tmg'): string {
+// Generate human-readable room codes (e.g. TERRAN-42, NECRON-07, HIVE-13)
+export function generateRandomRoomCode(system: GameSystem): string {
   const w40kPrefixes = ['TERRAN', 'NECRON', 'AELDARI', 'ORK', 'TYRANID', 'CHAOS', 'VOYAGER', 'CADIA', 'VULKAN', 'LEVIATHAN'];
   const scPrefixes = ['ZERG', 'PROTOSS', 'RAYNOR', 'KERRIGAN', 'KOPRULU', 'CHAR', 'AIUR', 'SHAKURAS', 'VALKYRIE', 'SIEGE'];
+  const necroPrefixes = ['HIVE', 'SUMP', 'ESCHER', 'GOLIATH', 'ORLOCK', 'VANSAAR', 'CAWDOR', 'DELAQUE', 'DOME', 'SPIRES'];
 
-  const list = system === 'w40k_11e' ? w40kPrefixes : scPrefixes;
+  const list =
+    system === 'necromunda' ? necroPrefixes : system === 'w40k_11e' ? w40kPrefixes : scPrefixes;
   const prefix = list[Math.floor(Math.random() * list.length)];
   const num = Math.floor(10 + Math.random() * 89);
   return `${prefix}-${num}`;
@@ -758,6 +786,7 @@ export const DEFAULT_SITE_SETTINGS: SiteFeatureFlags = {
   enableRules: true,
   enableQuickLog: true,
   enableW40k: true,
+  enableNecromunda: true,
 };
 
 export function getSiteSettings(): SiteFeatureFlags {

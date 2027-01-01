@@ -116,7 +116,19 @@ export function RefereeWidget({
     'Do Massive units gain bonus supply for objective control?',
   ];
 
-  const quickQuestions = gameSystem === 'w40k_11e' ? quickQuestionsW40k : quickQuestionsSC;
+  const quickQuestionsNecro = [
+    'Can a Pinned fighter Stand Up and Shoot in the same activation?',
+    'How does a Bottle Test work in the End Phase?',
+    'What happens when Flesh Wounds reduce Toughness to 0?',
+    'How does Group Activation work for Leaders and Champions?',
+  ];
+
+  const quickQuestions =
+    gameSystem === 'necromunda'
+      ? quickQuestionsNecro
+      : gameSystem === 'w40k_11e'
+        ? quickQuestionsW40k
+        : quickQuestionsSC;
 
   const handleAsk = async (queryText: string) => {
     if (!queryText.trim() || loading) return;

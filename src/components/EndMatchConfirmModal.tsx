@@ -12,6 +12,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 
+import { GameSystem } from '@/lib/types';
+
 export type EndMatchActionType =
   | 'finish_current_vp'
   | 'concede_p1_wins'
@@ -21,7 +23,7 @@ export type EndMatchActionType =
 
 interface EndMatchConfirmModalProps {
   roomCode: string;
-  gameSystem?: 'starcraft_tmg' | 'w40k_11e';
+  gameSystem?: GameSystem;
   roundNumber: number;
   maxRounds: number;
   p1Name: string;
@@ -53,6 +55,7 @@ export function EndMatchConfirmModal({
   // 2-Step Double-Check State: null = Step 1 (Choose action), non-null = Step 2 (Mandatory Double-Check)
   const [pendingConfirmation, setPendingConfirmation] = useState<EndMatchActionType | null>(null);
   const is40k = gameSystem === 'w40k_11e';
+  const isNecro = gameSystem === 'necromunda';
 
   const actionMeta: Record<
     EndMatchActionType,
@@ -60,33 +63,41 @@ export function EndMatchConfirmModal({
   > = {
     finish_current_vp: {
       title: `End & Score Match Now (${p1Name} ${p1Vp} VP vs ${p2Name} ${p2Vp} VP)`,
-      subtitle: is40k
-        ? 'Finalize match at current Victory Points (Primary + Secondary + Battle-Ready Paint) and open the Battle Report Card.'
-        : 'Finalize match at current Victory Points and calculate Match Points (MP) & Tournament Points (TP).',
+      subtitle: isNecro
+        ? 'Finalize the Underhive skirmish at current Scenario VP and open the Post-Battle Casualty & Lasting Injury Ledger.'
+        : is40k
+          ? 'Finalize match at current Victory Points (Primary + Secondary + Battle-Ready Paint) and open the Battle Report Card.'
+          : 'Finalize match at current Victory Points and calculate Match Points (MP) & Tournament Points (TP).',
       warning: `This will conclude Round ${roundNumber} of ${maxRounds} immediately and lock in the final score (${p1Vp} VP to ${p2Vp} VP).`,
       tone: 'emerald',
     },
     concede_p1_wins: {
       title: `${p2Name} Concedes — Award Victory to ${p1Name}`,
-      subtitle: is40k
-        ? `${p1Name} (${p1Faction}) wins by concession and locks the Battle Report.`
-        : `${p1Name} (${p1Faction}) wins by concession (+15 VP / 3-0 Match Points).`,
+      subtitle: isNecro
+        ? `${p2Name} (${p2Faction}) flees the turf — ${p1Name} (${p1Faction}) wins the Underhive skirmish.`
+        : is40k
+          ? `${p1Name} (${p1Faction}) wins by concession and locks the Battle Report.`
+          : `${p1Name} (${p1Faction}) wins by concession (+15 VP / 3-0 Match Points).`,
       warning: `Double-check: Are you sure ${p2Name} is conceding the battle to ${p1Name}?`,
       tone: 'amber',
     },
     concede_p2_wins: {
       title: `${p1Name} Concedes — Award Victory to ${p2Name}`,
-      subtitle: is40k
-        ? `${p2Name} (${p2Faction}) wins by concession and locks the Battle Report.`
-        : `${p2Name} (${p2Faction}) wins by concession (+15 VP / 3-0 Match Points).`,
+      subtitle: isNecro
+        ? `${p1Name} (${p1Faction}) flees the turf — ${p2Name} (${p2Faction}) wins the Underhive skirmish.`
+        : is40k
+          ? `${p2Name} (${p2Faction}) wins by concession and locks the Battle Report.`
+          : `${p2Name} (${p2Faction}) wins by concession (+15 VP / 3-0 Match Points).`,
       warning: `Double-check: Are you sure ${p1Name} is conceding the battle to ${p2Name}?`,
       tone: 'amber',
     },
     restart_setup: {
       title: 'Restart Pre-Game Setup Wizard',
-      subtitle: is40k
-        ? 'Keep this Room Code, but return to Step 1 to re-select Deployment, Battle Size, or Armies.'
-        : 'Keep this Room Code, but return to Step 1 to re-select Map, Mineral Cap, or Armies.',
+      subtitle: isNecro
+        ? 'Keep this Room Code, but return to Step 1 to re-select Underhive Sector, Credits Cap, Scenario, or Gangs.'
+        : is40k
+          ? 'Keep this Room Code, but return to Step 1 to re-select Deployment, Battle Size, or Armies.'
+          : 'Keep this Room Code, but return to Step 1 to re-select Map, Mineral Cap, or Armies.',
       warning: 'Double-check: Current round progress and casualties in this room will be reset back to Pre-Game Setup.',
       tone: 'amber',
     },

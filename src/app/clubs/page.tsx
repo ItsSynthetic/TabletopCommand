@@ -67,8 +67,10 @@ export default function ClubsPage() {
           role: 'owner',
           w40kRating: 1500,
           starcraftRating: 1500,
+          necromundaRating: 1500,
           w40kStats: { played: 0, wins: 0, winRate: 0 },
           starcraftStats: { played: 0, wins: 0, winRate: 0 },
+          necromundaStats: { played: 0, wins: 0, winRate: 0 },
         },
       ],
     };
@@ -93,7 +95,7 @@ export default function ClubsPage() {
         scene="hero"
         eyebrow="Local Gaming Clubs & Elo Ladders"
         title="Clubs & Elo Rankings"
-        description="Private gaming clubs, player Elo ratings across StarCraft: TMG and Warhammer 40,000, faction win rates, and escalation leagues."
+        description="Private gaming clubs, player Elo ratings across StarCraft: TMG, Warhammer 40,000, and Necromunda Underhive, faction win rates, and escalation leagues."
         actions={
           <button
             onClick={() => setShowCreateModal(true)}
@@ -216,6 +218,13 @@ export default function ClubsPage() {
                         </span>
                       </th>
                       <th className="px-3 py-2.5">SC Win Rate</th>
+                      <th className="px-3 py-2.5">
+                        <span className="flex items-center space-x-1 text-orange-400">
+                          <Flame className="h-3 w-3" />
+                          <span>Necro Rating</span>
+                        </span>
+                      </th>
+                      <th className="px-3 py-2.5">Necro Win Rate</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-tactical-800">
@@ -225,6 +234,7 @@ export default function ClubsPage() {
                       const avatar = isSelf
                         ? getUserAvatar(currentUser)
                         : getAvatarForPlayerName(m.name, m.avatarUrl);
+                      const necroStats = m.necromundaStats || { played: 0, wins: 0, winRate: 0 };
                       return (
                       <tr key={m.id} className="hover:bg-tactical-900/40 transition-colors">
                         <td className="px-3 py-3 font-bold text-white flex items-center space-x-2.5">
@@ -256,6 +266,12 @@ export default function ClubsPage() {
                         </td>
                         <td className="px-3 py-3 font-mono text-slate-300">
                           {m.starcraftStats.winRate}% ({m.starcraftStats.wins}/{m.starcraftStats.played})
+                        </td>
+                        <td className="px-3 py-3 font-mono font-bold text-orange-400">
+                          {m.necromundaRating ?? 1500} Elo
+                        </td>
+                        <td className="px-3 py-3 font-mono text-slate-300">
+                          {necroStats.winRate}% ({necroStats.wins}/{necroStats.played})
                         </td>
                       </tr>
                       );

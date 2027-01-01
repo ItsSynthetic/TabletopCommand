@@ -17,8 +17,8 @@ export interface GameSystemDefinition {
   category: 'Sci-Fi' | 'Grimdark' | 'Fantasy' | 'Skirmish' | 'Historical';
   tagline: string;
   description: string;
-  theme: 'starcraft' | 'w40k';
-  accent: 'cyan' | 'amber';
+  theme: 'starcraft' | 'w40k' | 'necromunda';
+  accent: 'cyan' | 'amber' | 'orange';
   status: 'live' | 'beta';
   badgeText: string;
   demoRoomCode: string;
@@ -101,6 +101,40 @@ export const GAME_SYSTEMS: GameSystemDefinition[] = [
     ],
     siteFlagKey: 'enableW40k',
   },
+  {
+    id: 'necromunda',
+    name: 'Necromunda',
+    shortName: 'NECRO',
+    edition: 'Underhive · Core Rules',
+    category: 'Skirmish',
+    tagline: 'Alternating & Group Activations · Pinning · Bottle & Injury Dice',
+    description:
+      'Lead your Underhive gang across Zone Mortalis corridors and Ash Wastes—track Priority, 2-action fighter activations, Pinning, Flesh Wounds, Ammo Checks, Bottle Tests, and 8+ expandable Houses.',
+    theme: 'necromunda',
+    accent: 'orange',
+    status: 'beta',
+    badgeText: 'OPEN BETA',
+    demoRoomCode: 'HIVE-13',
+    demoLabel: 'Play Necromunda Demo',
+    defaultCapLabel: '1000 Cr',
+    artwork: {
+      heroBackdrop: '/themes/necro-hero.jpg',
+      tableScene: '/themes/necro-table.jpg',
+      armoryScene: '/themes/necro-armory.jpg',
+    },
+    playModeSummary: {
+      guided:
+        'Full 3-Phase walkthrough (Priority → Action → End), Group Activations, Pinning, Ammo & Injury Dice, and Auto Bottle Tests.',
+      scorekeeper:
+        'Fast skirmish & tournament tracker: VP scoring, Round tracking, Bottle thresholds, and instant gang casualties.',
+    },
+    highlights: [
+      'Priority, 2-Action & Group Activation sequencing',
+      'Auto Pinning, Flesh Wounds (-1 T), Ammo & Injury Dice',
+      '8 Underhive Gangs + Custom Fighters & JSON Pack import',
+    ],
+    siteFlagKey: 'enableNecromunda',
+  },
 ];
 
 export const ACTIVE_GAME_STORAGE_KEY = 'tabletop_command_active_game';
@@ -125,7 +159,8 @@ export function getEnabledGameSystems(settings?: SiteFeatureFlags | null): GameS
   if (!settings) return GAME_SYSTEMS;
   return GAME_SYSTEMS.filter((g) => {
     if (!g.siteFlagKey) return true;
-    return Boolean(settings[g.siteFlagKey]);
+    const val = settings[g.siteFlagKey];
+    return val === undefined ? true : Boolean(val);
   });
 }
 

@@ -15,6 +15,7 @@ import {
   Check,
   Radio,
   Shield,
+  Flame,
   Search,
   Sparkles,
   Cloud,
@@ -83,6 +84,7 @@ export function GameSystemSwitcher({
 
   const currentDef = getGameSystemDef(activeSystem);
   const isAmber = currentDef.accent === 'amber';
+  const isOrange = currentDef.accent === 'orange';
 
   const handleSelect = (id: GameSystem) => {
     setActiveGameSystem(id, { syncCloud: true, markPicked: true });
@@ -104,7 +106,13 @@ export function GameSystemSwitcher({
   });
 
   const renderIcon = (id: GameSystem, className: string) =>
-    id === 'w40k_11e' ? <Shield className={className} /> : <Radio className={className} />;
+    id === 'necromunda' ? (
+      <Flame className={className} />
+    ) : id === 'w40k_11e' ? (
+      <Shield className={className} />
+    ) : (
+      <Radio className={className} />
+    );
 
   return (
     <div ref={containerRef} className="relative">
@@ -116,7 +124,9 @@ export function GameSystemSwitcher({
           aria-expanded={open}
           title="Switch active tabletop game system"
           className={`flex items-center space-x-1.5 px-2.5 py-1.5 rounded-sm border font-mono text-[11px] font-bold transition-all ${
-            isAmber
+            isOrange
+              ? 'bg-[#2b170c] hover:bg-[#3a1f10] text-orange-300 border-orange-500/60'
+              : isAmber
               ? 'bg-[#2a2117] hover:bg-[#36291b] text-[#f0be59] border-[#d99b26]/60'
               : 'bg-[#122533] hover:bg-[#193345] text-[#6ec2e6] border-cyan-500/50'
           }`}
@@ -134,7 +144,9 @@ export function GameSystemSwitcher({
           aria-haspopup="listbox"
           aria-expanded={open}
           className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-sm border text-left transition-all ${
-            isAmber
+            isOrange
+              ? 'bg-[#22120a] hover:bg-[#2d180d] border-orange-500/60'
+              : isAmber
               ? 'bg-[#1e1811] hover:bg-[#271f15] border-[#d99b26]/60'
               : 'bg-[#101e29] hover:bg-[#152836] border-cyan-500/50'
           }`}
@@ -142,7 +154,9 @@ export function GameSystemSwitcher({
           <div className="flex items-center space-x-3 min-w-0">
             <div
               className={`flex h-9 w-9 items-center justify-center rounded-sm border shrink-0 ${
-                isAmber
+                isOrange
+                  ? 'bg-[#2b170c] border-orange-500/50 text-orange-400'
+                  : isAmber
                   ? 'bg-[#2a2117] border-[#d99b26]/50 text-[#d99b26]'
                   : 'bg-[#122533] border-cyan-500/40 text-cyan-400'
               }`}
@@ -154,7 +168,9 @@ export function GameSystemSwitcher({
                 <span className="font-bold text-sm text-white truncate">{currentDef.name}</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-sm font-mono text-[9px] font-black uppercase ${
-                    isAmber
+                    isOrange
+                      ? 'bg-orange-500/20 text-orange-300 border border-orange-500/40'
+                      : isAmber
                       ? 'bg-[#d99b26]/20 text-[#f0be59] border border-[#d99b26]/40'
                       : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
                   }`}
@@ -219,6 +235,7 @@ export function GameSystemSwitcher({
             {filteredGames.map((game) => {
               const selected = game.id === activeSystem;
               const gameAmber = game.accent === 'amber';
+              const gameOrange = game.accent === 'orange';
               return (
                 <button
                   key={game.id}
@@ -228,7 +245,9 @@ export function GameSystemSwitcher({
                   onClick={() => handleSelect(game.id)}
                   className={`w-full flex items-start justify-between gap-2.5 p-2.5 rounded-sm border text-left transition-all ${
                     selected
-                      ? gameAmber
+                      ? gameOrange
+                        ? 'bg-[#2a160b] border-orange-500 ring-1 ring-orange-500/35'
+                        : gameAmber
                         ? 'bg-[#261e14] border-[#d99b26] ring-1 ring-[#d99b26]/30'
                         : 'bg-[#102430] border-cyan-500 ring-1 ring-cyan-500/30'
                       : 'bg-[#191f27] border-[#28313d] hover:bg-[#202833] hover:border-[#3c4857]'
@@ -237,7 +256,9 @@ export function GameSystemSwitcher({
                   <div className="flex items-start space-x-2.5 min-w-0">
                     <div
                       className={`mt-0.5 flex h-8 w-8 items-center justify-center rounded-sm border shrink-0 ${
-                        gameAmber
+                        gameOrange
+                          ? 'bg-[#2b170c] border-orange-500/50 text-orange-400'
+                          : gameAmber
                           ? 'bg-[#2a2117] border-[#d99b26]/50 text-[#d99b26]'
                           : 'bg-[#122533] border-cyan-500/40 text-cyan-400'
                       }`}
@@ -253,7 +274,11 @@ export function GameSystemSwitcher({
                       </div>
                       <span
                         className={`text-[10px] font-mono font-semibold block mt-0.5 ${
-                          gameAmber ? 'text-[#f0be59]' : 'text-cyan-300'
+                          gameOrange
+                            ? 'text-orange-300'
+                            : gameAmber
+                            ? 'text-[#f0be59]'
+                            : 'text-cyan-300'
                         }`}
                       >
                         {game.edition}

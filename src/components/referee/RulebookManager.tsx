@@ -87,6 +87,16 @@ export function RulebookManager() {
           >
             StarCraft: TMG
           </button>
+          <button
+            onClick={() => setActiveSystem('necromunda')}
+            className={`px-3 py-1.5 rounded-sm text-xs font-bold transition-all ${
+              activeSystem === 'necromunda'
+                ? 'bg-orange-500 text-[#120b07]'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            Necromunda
+          </button>
         </div>
         )}
 
@@ -129,12 +139,18 @@ export function RulebookManager() {
                 </div>
                 <span
                   className={`text-[9px] font-bold px-2 py-0.5 rounded border ${
-                    chunk.gameSystem === 'w40k_11e'
-                      ? 'bg-amber-950 text-amber-300 border-amber-800'
-                      : 'bg-cyan-950 text-cyan-300 border-cyan-800'
+                    chunk.gameSystem === 'necromunda'
+                      ? 'bg-orange-950 text-orange-300 border-orange-700'
+                      : chunk.gameSystem === 'w40k_11e'
+                        ? 'bg-amber-950 text-amber-300 border-amber-800'
+                        : 'bg-cyan-950 text-cyan-300 border-cyan-800'
                   }`}
                 >
-                  {chunk.gameSystem === 'w40k_11e' ? '40k 11th' : 'SC: TMG'}
+                  {chunk.gameSystem === 'necromunda'
+                    ? 'NECRO'
+                    : chunk.gameSystem === 'w40k_11e'
+                      ? '40k 11th'
+                      : 'SC: TMG'}
                 </span>
               </div>
 

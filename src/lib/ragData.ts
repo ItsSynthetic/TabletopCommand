@@ -200,6 +200,85 @@ Attacking uphill (from Level 0 to Level 2) suffers -1 Damage and cannot target m
 Creep: Zerg units on Creep add +1" to Move actions and gain +1 on Surge activation rolls.`,
     keywords: ['terrain', 'elevation', 'height', 'cliff', 'los', 'cover', 'creep', 'uphill'],
   },
+
+  // ===================================================
+  // NECROMUNDA (UNDERHIVE CORE RULEBOOK) RULES
+  // ===================================================
+  {
+    id: 'necro_priority_group_activation',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'Round Structure — Priority Roll-Off, Alternating & Group Activations',
+    pageNumber: 54,
+    content: `Each Necromunda round has 3 phases: 1. Priority Phase, 2. Action Phase, 3. End Phase.
+Priority Roll-Off: Both players roll a D6. Highest wins the Priority Marker and activates first. On a TIE, the player who did NOT hold Priority in the previous round wins Priority!
+Alternating Activations: All surviving (non-OOA) fighters start the Action Phase Ready with 2 Actions (Simple, Basic, or 1 Double Action). Basic actions can only be taken once per activation; Simple actions can be taken twice.
+Group Activation (GA): When activating a Leader (typically GA 2) or Champion (typically GA 1), you may declare a Group Activation and nominate up to that many Ready friendly fighters within 4". They activate consecutively before your opponent gets a turn!`,
+    keywords: ['priority', 'round', 'phase', 'activation', 'group activation', 'leader', 'champion', 'actions', 'simple', 'basic', 'double'],
+  },
+  {
+    id: 'necro_pinning_cover_charge',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'Action Phase — Fighter Status, Pinning, Stand Up, Cover & Charges',
+    pageNumber: 62,
+    content: `Pinning: Whenever a Standing & Active fighter is HIT by a ranged attack (even if the wound roll fails or Armour Save succeeds!), they immediately become Prone & Pinned.
+Standing Up: A Prone & Pinned fighter must spend a Stand Up (Basic — 1 Action) action to return to Standing & Active before moving or shooting normally, leaving 1 Action remaining (e.g., Stand Up + Shoot!).
+Cover Modifiers: Partial Cover (up to 50% obscured) imposes -1 to Hit; Full Cover (more than 50% obscured) imposes -2 to Hit. Aim (Basic — 1 Action) grants +1 to Hit on the next Shoot action during the same activation.
+Charge (Double — 2 Actions): Move M + D3" toward a visible enemy. If the fighter reaches base-to-base contact (Engaged), they immediately make a free Fight (Basic) action with +1 Attack!`,
+    keywords: ['pinning', 'pinned', 'prone', 'stand up', 'cover', 'partial cover', 'full cover', 'aim', 'charge', 'melee', 'fight'],
+  },
+  {
+    id: 'necro_ammo_rapid_fire',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'Shooting — Firepower Die, Ammo Checks, Rapid Fire & Reload',
+    pageNumber: 74,
+    content: `Every ranged attack rolls a Firepower Die alongside the Hit roll. If the Ammo Check symbol is rolled, the weapon MUST pass an Ammo Check (roll 2D6 ≥ the weapon's Ammo stat, e.g. 4+, 5+, 6+).
+If failed, the weapon is marked Out of Ammo (though the current shot still resolves). Weapons with the [Scarce] trait cannot be reloaded at all during the battle; [Plentiful] weapons reload automatically on a Reload (Simple) action.
+To reload a normal Out of Ammo weapon, spend a Reload (Simple — 1 Action) action and roll 2D6 ≥ the weapon's Ammo value.
+[Rapid Fire (X)]: Roll X Firepower Dice; each bullet hole symbol adds hits (1–3 hits per die) which can be split among targets within 3" of the primary target.`,
+    keywords: ['ammo', 'ammo check', 'firepower', 'out of ammo', 'reload', 'rapid fire', 'scarce', 'plentiful', 'shooting', 'click'],
+  },
+  {
+    id: 'necro_injury_flesh_wounds',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'Damage & Injury Dice — Flesh Wounds, Serious Injury & Coup de Grace',
+    pageNumber: 79,
+    content: `When a fighter's Wounds are reduced to 0, roll a number of Injury Dice equal to the weapon's remaining Damage that took them to 0 Wounds (minimum 1 die).
+Injury Die outcomes:
+- Flesh Wound (1–2): Fighter suffers -1 Toughness for the rest of the battle. CRITICAL RULE: If a fighter's Toughness is ever reduced to 0 by Flesh Wounds, they immediately go Out of Action!
+- Serious Injury (3–5): Fighter becomes Prone & Seriously Injured (can only Crawl half Movement as a Double action and must take Recovery tests in the End Phase).
+- Out of Action (6): Fighter is immediately removed from the battlefield (rolls Lasting Injury in campaign post-battle).
+Coup de Grace (Simple — 1 Action): Any Standing, unengaged fighter within 1" of a Seriously Injured enemy automatically takes that enemy Out of Action!`,
+    keywords: ['injury', 'injury dice', 'flesh wound', 'toughness', 'serious injury', 'out of action', 'ooa', 'coup de grace', 'toxin', 'blaze'],
+  },
+  {
+    id: 'necro_bottle_recovery_rally',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'End Phase — Bottle Tests, Voluntary Bottling, Recovery & Rally',
+    pageNumber: 88,
+    content: `End Phase Sequence:
+1. Bottle Tests: If a gang has 1 or more Seriously Injured or Out of Action fighters, roll D6 and add the total number of Seriously Injured + OOA fighters. If the total is GREATER than the gang's Starting Crew Size, the gang Bottles Out! (A gang may also voluntarily Bottle Out at the start of any End Phase.)
+Once a gang has Bottled Out, at the start of every Action Phase each Standing fighter must pass a Cool check (2D6 ≥ Cl) or immediately flee the battlefield!
+2. Recovery Tests: Every Seriously Injured fighter rolls 1 Injury Die. On a Flesh Wound they gain +1 Flesh Wound (-1 T) and recover to Prone & Pinned (1W); on a Serious Injury they gain +1 Flesh Wound and remain Seriously Injured; on Out of Action they are removed.
+3. Rally Tests: Broken fighters roll a Cool check (2D6 ≥ Cl, +1 per friendly fighter within 3") to return to Standing.`,
+    keywords: ['end phase', 'bottle', 'bottle test', 'voluntary bottle', 'flee', 'cool', 'recovery', 'rally', 'broken'],
+  },
+  {
+    id: 'necro_gang_hierarchy_doors',
+    gameSystem: 'necromunda',
+    sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+    sectionTitle: 'Gang Creation & Underhive Terrain — Hierarchy Rule, Doors & Pitch Black',
+    pageNumber: 102,
+    content: `Standard Starting Gang Budget: 1,000 Credits (Skirmish / Campaign Foundation) or 1,250–1,500 Cr for expanded turf wars.
+Gang Hierarchy Rule: A legal gang must have exactly 1 Leader, and the total number of Gangers + Juves + Prospects must be EQUAL TO OR GREATER THAN the combined number of Leader + Champions + Specialists.
+Zone Mortalis Bulkhead Doors: Fighters within 1" of a door panel may spend an Operate Door (Simple — 1 Action) action to open/close it, or make an Intelligence check to lock/override a terminal.
+Pitch Black Rules: Maximum Visibility is 12". Fighters cannot draw Line of Sight beyond 12" unless the target is Revealed (shot a non-Silent weapon, is on fire with Blaze, or attacker wears Photo-Goggles / Infra-Sight).`,
+    keywords: ['gang', 'hierarchy', 'credits', 'escher', 'goliath', 'van saar', 'orlock', 'cawdor', 'delaque', 'enforcers', 'corpse grinder', 'zone mortalis', 'door', 'pitch black', 'loot casket'],
+  },
 ];
 
 export function searchRuleChunks(

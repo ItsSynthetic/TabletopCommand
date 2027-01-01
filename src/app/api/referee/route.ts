@@ -61,6 +61,14 @@ const TABLETOP_DOMAIN_KEYWORDS = [
   'hammer and anvil', 'search and destroy', 'tipping point', 'ruins', 'footprint', 'towering',
   'astartes', 'space marines', 'necrons', 'orks', 'tyranids', 'aeldari', 'eldar', 'chaos',
   'astra militarum', 'guard', 'tau', 't\'au', 'oath of moment', 'reanimation', 'waaagh', 'synapse',
+  'necromunda', 'underhive', 'hive', 'sump', 'gang', 'ganger', 'juve', 'prospect', 'champion',
+  'escher', 'goliath', 'van saar', 'orlock', 'cawdor', 'delaque', 'enforcer', 'palanite', 'corpse grinder',
+  'priority', 'group activation', 'pin', 'pinned', 'pinning', 'prone', 'stand up', 'aim', 'crawl',
+  'ammo', 'firepower', 'out of ammo', 'reload', 'scarce', 'plentiful', 'injury', 'flesh wound',
+  'serious injury', 'out of action', 'ooa', 'coup de grace', 'toxin', 'blaze', 'web', 'knockback',
+  'bottle', 'bottle test', 'bottled', 'cool', 'willpower', 'intelligence', 'recovery', 'rally', 'broken',
+  'zone mortalis', 'sector mechanicus', 'ash wastes', 'bulkhead', 'door', 'ductway', 'loot casket',
+  'pitch black', 'credits', 'tactics card', 'lasting injury', 'gang rating', 'hierarchy',
 ];
 
 function sanitizeText(val: unknown, maxLen: number): string {
@@ -88,7 +96,7 @@ function validateGameTopic(
     return {
       allowed: false,
       reason:
-        'Please ask a rules or gameplay question about StarCraft: TMG or Warhammer 40,000 (e.g. units, weapons, keywords, abilities, cover, Battle-shock, Surge, Shields, Supply, or scoring).',
+        'Please ask a rules or gameplay question about StarCraft: TMG, Warhammer 40,000, or Necromunda (e.g. units, fighters, weapons, Pinning, Injury Dice, Bottle Tests, cover, Battle-shock, Surge, or scoring).',
     };
   }
 
@@ -219,7 +227,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
     }
 
-    const gameSystem = body.gameSystem === 'w40k_11e' ? 'w40k_11e' : 'starcraft_tmg';
+    const gameSystem =
+      body.gameSystem === 'necromunda'
+        ? 'necromunda'
+        : body.gameSystem === 'w40k_11e'
+          ? 'w40k_11e'
+          : 'starcraft_tmg';
     const question = sanitizeText(body.question, 400);
     const byokApiKey = sanitizeText(body.byokApiKey, 128);
     const activeContext: Partial<NonNullable<RefereeRequest['activeContext']>> =
@@ -317,9 +330,11 @@ export async function POST(req: NextRequest) {
       .join('\n\n');
 
     const systemName =
-      gameSystem === 'w40k_11e'
-        ? 'Warhammer 40,000 (11th Edition)'
-        : 'StarCraft Tabletop Miniatures Game (TMG)';
+      gameSystem === 'necromunda'
+        ? 'Necromunda (Underhive Core Rules)'
+        : gameSystem === 'w40k_11e'
+          ? 'Warhammer 40,000 (11th Edition)'
+          : 'StarCraft Tabletop Miniatures Game (TMG)';
 
     const systemInstruction = `You are "Tabletop Command", the official, impartial AI Rules Referee strictly for ${systemName}.
 
@@ -428,7 +443,7 @@ Adjudicate this question now. Return only valid JSON.`;
           pageNumber: primaryChunk?.pageNumber || 1,
           exactSnippet: (primaryChunk?.content || '').slice(0, 180) + '...',
         },
-        tacticalAdvice: 'Grounded directly from the StarCraft: TMG core rules index.',
+        tacticalAdvice: `Grounded directly from the ${systemName} core rules index.`,
       },
       source: 'grounded-local-rag',
       quota: updatedQuota,

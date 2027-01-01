@@ -9,6 +9,7 @@ import {
   PlayerIndex,
   W40kGameState,
   StarCraftGameState,
+  NecromundaGameState,
   RefereeChatMessage,
 } from '@/lib/types';
 import { getMatchByRoomCode, saveMatch, setActiveMatchRoomCode, deleteMatch } from '@/lib/storage';
@@ -23,6 +24,10 @@ import { W40kMapSetupModal } from '@/components/w40k/W40kMapSetupModal';
 import { StarCraftGuidedMode } from '@/components/starcraft/StarCraftGuidedMode';
 import { StarCraftScorekeeperMode } from '@/components/starcraft/StarCraftScorekeeperMode';
 import { StarCraftRosterBuilder } from '@/components/starcraft/StarCraftRosterBuilder';
+import { NecromundaGuidedMode } from '@/components/necromunda/NecromundaGuidedMode';
+import { NecromundaScorekeeperMode } from '@/components/necromunda/NecromundaScorekeeperMode';
+import { NecromundaRosterBuilder } from '@/components/necromunda/NecromundaRosterBuilder';
+import { NecromundaMapSetupModal } from '@/components/necromunda/NecromundaMapSetupModal';
 import { GameTimer } from '@/components/GameTimer';
 import { RefereeWidget } from '@/components/referee/RefereeWidget';
 import { QrCodeModal } from '@/components/QrCodeModal';
@@ -33,6 +38,7 @@ import { MapSetupModal } from '@/components/starcraft/MapSetupModal';
 import {
   Shield,
   Radio,
+  Flame,
   QrCode,
   Sparkles,
   ListOrdered,
@@ -142,9 +148,14 @@ export default function MatchRoomPage() {
     }
   };
 
-  const isPublicDemoRoom = ['ZERG-89', 'DEMO-SC', 'WAAAGH-42', 'DEMO-40K'].includes(
-    roomCode.toUpperCase()
-  );
+  const isPublicDemoRoom = [
+    'ZERG-89',
+    'DEMO-SC',
+    'WAAAGH-42',
+    'DEMO-40K',
+    'HIVE-13',
+    'DEMO-NECRO',
+  ].includes(roomCode.toUpperCase());
 
   // Load match from Cloudflare D1 live room first, falling back to local-first storage
   useEffect(() => {
@@ -155,7 +166,11 @@ export default function MatchRoomPage() {
       setMatch(loadedLocal);
       setCurrentDepthMode(loadedLocal.depthModeP1 || 'guided');
       document.documentElement.dataset.gameTheme =
-        loadedLocal.gameSystem === 'starcraft_tmg' ? 'starcraft' : 'w40k';
+        loadedLocal.gameSystem === 'necromunda'
+          ? 'necromunda'
+          : loadedLocal.gameSystem === 'starcraft_tmg'
+            ? 'starcraft'
+            : 'w40k';
       if (loadedLocal.status === 'in_progress') {
         setActiveMatchRoomCode(loadedLocal.roomCode);
       }
@@ -458,6 +473,51 @@ export default function MatchRoomPage() {
     handleUpdateMatchState(updated, logEntry);
   };
 
+  // Necromunda State Update
+  const handleUpdateNecromundaState = (
+    newState: NecromundaGameState,
+    logEntry?: string,
+    newFactions?: { p1Faction?: string; p2Faction?: string }
+  ) => {
+    const justFinishedSetup = !match.necromundaState?.setupCompleted && newState.setupCompleted;
+    const isCompleted = Boolean(newState.matchCompleted);
+    const winnerIndex: PlayerIndex | 0 | undefined = isCompleted
+      ? newState.p1Vp > newState.p2Vp
+        ? 1
+        : newState.p2Vp > newState.p1Vp
+          ? 2
+          : !newState.p1Bottled && newState.p2Bottled
+            ? 1
+            : !newState.p2Bottled && newState.p1Bottled
+              ? 2
+              : 0
+      : undefined;
+
+    const updated: MatchRoom = {
+      ...match,
+      status: isCompleted ? 'completed' : 'in_progress',
+      timerRunning: isCompleted ? false : match.timerRunning,
+      winnerPlayerIndex: winnerIndex,
+      roundNumber: newState.round,
+      maxRounds: newState.maxRounds || match.maxRounds || 6,
+      necromundaState: newState,
+      p1Faction: newFactions?.p1Faction || newState.p1GangName || match.p1Faction,
+      p2Faction: newFactions?.p2Faction || newState.p2GangName || match.p2Faction,
+    };
+
+    if (justFinishedSetup) {
+      setShowSplashModal(true);
+    }
+
+    if (isCompleted) {
+      setActiveMatchRoomCode(null);
+    } else {
+      setActiveMatchRoomCode(updated.roomCode);
+    }
+
+    handleUpdateMatchState(updated, logEntry);
+  };
+
   // Handle double-checked End / Concede / Restart / Cancel match actions
   const handleConfirmEndMatchAction = (action: EndMatchActionType) => {
     setShowEndMatchModal(false);
@@ -478,13 +538,17 @@ export default function MatchRoomPage() {
           ? 'restart_setup'
           : 'end_match';
       const currentP1Vp =
-        match.gameSystem === 'w40k_11e' && match.w40kState
-          ? getW40kTotalVp(match.w40kState, 1)
-          : match.starcraftState?.p1Vp ?? 0;
+        match.gameSystem === 'necromunda' && match.necromundaState
+          ? match.necromundaState.p1Vp
+          : match.gameSystem === 'w40k_11e' && match.w40kState
+            ? getW40kTotalVp(match.w40kState, 1)
+            : match.starcraftState?.p1Vp ?? 0;
       const currentP2Vp =
-        match.gameSystem === 'w40k_11e' && match.w40kState
-          ? getW40kTotalVp(match.w40kState, 2)
-          : match.starcraftState?.p2Vp ?? 0;
+        match.gameSystem === 'necromunda' && match.necromundaState
+          ? match.necromundaState.p2Vp
+          : match.gameSystem === 'w40k_11e' && match.w40kState
+            ? getW40kTotalVp(match.w40kState, 2)
+            : match.starcraftState?.p2Vp ?? 0;
 
       const summary =
         action === 'cancel_abandon'
@@ -605,6 +669,53 @@ export default function MatchRoomPage() {
       );
       return;
     }
+
+    if (match.necromundaState) {
+      const necro = { ...match.necromundaState };
+      if (action === 'restart_setup') {
+        necro.setupCompleted = false;
+        necro.matchCompleted = false;
+        handleUpdateNecromundaState(necro, 'Necromunda Pre-Game Setup restarted by players.');
+        return;
+      }
+      if (action === 'concede_p1_wins') {
+        necro.p2Bottled = true;
+        necro.p1Vp = Math.max(necro.p1Vp, necro.p2Vp + 2);
+      } else if (action === 'concede_p2_wins') {
+        necro.p1Bottled = true;
+        necro.p2Vp = Math.max(necro.p2Vp, necro.p1Vp + 2);
+      }
+      necro.matchCompleted = true;
+
+      const winnerIdx: PlayerIndex | 0 =
+        action === 'concede_p1_wins'
+          ? 1
+          : action === 'concede_p2_wins'
+            ? 2
+            : necro.p1Vp > necro.p2Vp
+              ? 1
+              : necro.p2Vp > necro.p1Vp
+                ? 2
+                : 0;
+
+      const updated: MatchRoom = {
+        ...match,
+        status: 'completed',
+        timerRunning: false,
+        pendingAction: null,
+        winnerPlayerIndex: winnerIdx,
+        necromundaState: necro,
+      };
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        updated,
+        isSelfConcede
+          ? `${mySeat === 1 ? match.p1Name : match.p2Name} bottled & fled the Underhive skirmish.`
+          : `Necromunda skirmish concluded (${necro.p1Vp}–${necro.p2Vp} VP) and battle report locked.`,
+        isSelfConcede ? 'self_concede' : 'action_approval'
+      );
+      return;
+    }
   };
 
   const handleRespondPendingAction = (approve: boolean) => {
@@ -650,6 +761,16 @@ export default function MatchRoomPage() {
       return;
     }
 
+    if (pending.type === 'restart_setup' && match.necromundaState) {
+      const necro = { ...match.necromundaState, setupCompleted: false, matchCompleted: false };
+      handleUpdateMatchState(
+        { ...match, pendingAction: null, necromundaState: necro },
+        'Both players confirmed restarting Necromunda Pre-Game Setup.',
+        'action_approval'
+      );
+      return;
+    }
+
     if (match.starcraftState) {
       const sc = { ...match.starcraftState };
       const mp = calculateStarCraftMatchPoints(sc.p1Vp, sc.p2Vp);
@@ -689,6 +810,24 @@ export default function MatchRoomPage() {
         `Both players confirmed ending the 40k match (${p1Total}–${p2Total} VP). Final score locked!`,
         'action_approval'
       );
+      return;
+    }
+
+    if (match.necromundaState) {
+      const necro = { ...match.necromundaState, matchCompleted: true };
+      setActiveMatchRoomCode(null);
+      handleUpdateMatchState(
+        {
+          ...match,
+          status: 'completed',
+          timerRunning: false,
+          pendingAction: null,
+          winnerPlayerIndex: necro.p1Vp > necro.p2Vp ? 1 : necro.p2Vp > necro.p1Vp ? 2 : 0,
+          necromundaState: necro,
+        },
+        `Both players confirmed ending the Necromunda skirmish (${necro.p1Vp}–${necro.p2Vp} VP). Final score locked!`,
+        'action_approval'
+      );
     }
   };
 
@@ -702,6 +841,7 @@ export default function MatchRoomPage() {
   };
 
   const is40k = match.gameSystem === 'w40k_11e';
+  const isNecro = match.gameSystem === 'necromunda';
 
   return (
     <div className="mx-auto max-w-7xl px-3 py-4 sm:px-6 lg:px-8 space-y-4">
@@ -710,12 +850,20 @@ export default function MatchRoomPage() {
         <div className="flex items-center space-x-3">
           <div
             className={`flex h-10 w-10 items-center justify-center rounded-xl p-0.5 border ${
-              is40k
-                ? 'border-amber-500/40 bg-amber-950/20 text-amber-400'
-                : 'border-cyan-500/40 bg-cyan-950/20 text-cyan-400'
+              isNecro
+                ? 'border-orange-500/40 bg-orange-950/30 text-orange-400'
+                : is40k
+                  ? 'border-amber-500/40 bg-amber-950/20 text-amber-400'
+                  : 'border-cyan-500/40 bg-cyan-950/20 text-cyan-400'
             }`}
           >
-            {is40k ? <Shield className="h-5 w-5" /> : <Radio className="h-5 w-5" />}
+            {isNecro ? (
+              <Flame className="h-5 w-5" />
+            ) : is40k ? (
+              <Shield className="h-5 w-5" />
+            ) : (
+              <Radio className="h-5 w-5" />
+            )}
           </div>
 
           <div>
@@ -725,7 +873,11 @@ export default function MatchRoomPage() {
               </span>
               <span className="text-slate-600">•</span>
               <span className="text-xs font-semibold text-slate-200">
-                {is40k ? 'Warhammer 40,000 (11th Ed)' : 'StarCraft: TMG'}
+                {isNecro
+                  ? 'Necromunda (Underhive)'
+                  : is40k
+                    ? 'Warhammer 40,000 (11th Ed)'
+                    : 'StarCraft: TMG'}
               </span>
             </div>
             <p className="text-[11px] text-slate-400">
@@ -871,7 +1023,8 @@ export default function MatchRoomPage() {
           {/* End / Cancel Match Early Button (with 2-Step Double-Check Modal) */}
           {match.status !== 'completed' &&
             !match.starcraftState?.matchCompleted &&
-            !match.w40kState?.matchCompleted && (
+            !match.w40kState?.matchCompleted &&
+            !match.necromundaState?.matchCompleted && (
             <button
               onClick={() => setShowEndMatchModal(true)}
               className="flex items-center space-x-1.5 px-3 py-1.5 rounded-sm bg-[#240e13] hover:bg-[#36141b] text-rose-300 text-xs font-mono font-bold border border-rose-500/40 transition-colors"
@@ -887,7 +1040,37 @@ export default function MatchRoomPage() {
       {/* Roster Builder Overlay (if toggled) */}
       {showRosterBuilder && (
         <div className="mb-4">
-          {is40k ? (
+          {isNecro ? (
+            <NecromundaRosterBuilder
+              currentFighters={
+                activeViewer === 1
+                  ? match.necromundaState?.p1Fighters || []
+                  : match.necromundaState?.p2Fighters || []
+              }
+              initialGang={activeViewer === 1 ? match.p1Faction : match.p2Faction}
+              creditsCap={match.necromundaState?.creditsCap || 1000}
+              onSaveRoster={(newFighters, gangName, houseName) => {
+                const next = { ...match };
+                if (next.necromundaState) {
+                  next.necromundaState = { ...next.necromundaState };
+                  if (activeViewer === 1) {
+                    next.necromundaState.p1Fighters = newFighters;
+                    next.necromundaState.p1GangName = houseName;
+                    next.necromundaState.p1StartingCrew = Math.max(1, newFighters.length);
+                    next.p1Faction = houseName;
+                  } else {
+                    next.necromundaState.p2Fighters = newFighters;
+                    next.necromundaState.p2GangName = houseName;
+                    next.necromundaState.p2StartingCrew = Math.max(1, newFighters.length);
+                    next.p2Faction = houseName;
+                  }
+                }
+                handleUpdateMatchState(next, `Player ${activeViewer} updated gang roster: ${gangName}`);
+                setShowRosterBuilder(false);
+              }}
+              onCancel={() => setShowRosterBuilder(false)}
+            />
+          ) : is40k ? (
             <W40kRosterBuilder
               currentUnits={activeViewer === 1 ? match.w40kState?.p1Units || [] : match.w40kState?.p2Units || []}
               initialFaction={activeViewer === 1 ? match.p1Faction : match.p2Faction}
@@ -1180,7 +1363,38 @@ export default function MatchRoomPage() {
             )
           )}
 
-          {!is40k && match.starcraftState && (
+          {isNecro && match.necromundaState && (
+            currentDepthMode === 'guided' ? (
+              <NecromundaGuidedMode
+                state={match.necromundaState}
+                p1Name={match.p1Name}
+                p2Name={match.p2Name}
+                p1Faction={match.p1Faction}
+                p2Faction={match.p2Faction}
+                lockedSeat={isTwoDevicePvp && (mySeat === 1 || mySeat === 2) ? mySeat : null}
+                onOpenMapGuide={() => setShowMapModal(true)}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
+                onUpdateState={handleUpdateNecromundaState}
+                onSelectUnitForContext={(uName) => {
+                  setSelectedUnitForContext(uName);
+                  setShowRefereeDrawer(true);
+                }}
+              />
+            ) : (
+              <NecromundaScorekeeperMode
+                state={match.necromundaState}
+                p1Name={match.p1Name}
+                p2Name={match.p2Name}
+                p1Faction={match.p1Faction}
+                p2Faction={match.p2Faction}
+                lockedSeat={isTwoDevicePvp && (mySeat === 1 || mySeat === 2) ? mySeat : null}
+                onUpdateState={handleUpdateNecromundaState}
+                onRequestEndMatch={() => setShowEndMatchModal(true)}
+              />
+            )
+          )}
+
+          {!is40k && !isNecro && match.starcraftState && (
             currentDepthMode === 'guided' ? (
               <StarCraftGuidedMode
                 state={match.starcraftState}
@@ -1219,7 +1433,13 @@ export default function MatchRoomPage() {
               gameSystem={match.gameSystem}
               round={match.roundNumber}
               activePlayerName={activeViewer === 1 ? match.p1Name : match.p2Name}
-              phaseOrStep={is40k ? `${match.w40kState?.phase} Phase` : 'Alternating Activation'}
+              phaseOrStep={
+                isNecro
+                  ? `${match.necromundaState?.phase || 'action'} Phase (Underhive)`
+                  : is40k
+                    ? `${match.w40kState?.phase} Phase`
+                    : 'Alternating Activation'
+              }
               selectedUnitName={selectedUnitForContext}
               chatHistory={match.sharedRefereeChat}
               onAddChatMessage={handleAddRefereeChat}
@@ -1313,23 +1533,31 @@ export default function MatchRoomPage() {
           p1PortraitUrl={match.p1PortraitUrl}
           p2PortraitUrl={match.p2PortraitUrl}
           p1ArmySummary={
-            !is40k && match.starcraftState
-              ? `${match.starcraftState.p1Units.length} Squads • ${match.starcraftState.p1Units.reduce((s, u) => s + u.mineralCost, 0)} M`
-              : `${match.w40kState?.p1Units.length || 0} Units • ${(match.w40kState?.p1Units || []).reduce((s, u) => s + u.points, 0)} pts`
+            isNecro && match.necromundaState
+              ? `${match.necromundaState.p1Fighters.length} Fighters • ${match.necromundaState.p1Fighters.reduce((s, f) => s + f.credits, 0)} Cr`
+              : !is40k && match.starcraftState
+                ? `${match.starcraftState.p1Units.length} Squads • ${match.starcraftState.p1Units.reduce((s, u) => s + u.mineralCost, 0)} M`
+                : `${match.w40kState?.p1Units.length || 0} Units • ${(match.w40kState?.p1Units || []).reduce((s, u) => s + u.points, 0)} pts`
           }
           p2ArmySummary={
-            !is40k && match.starcraftState
-              ? `${match.starcraftState.p2Units.length} Squads • ${match.starcraftState.p2Units.reduce((s, u) => s + u.mineralCost, 0)} M`
-              : `${match.w40kState?.p2Units.length || 0} Units • ${(match.w40kState?.p2Units || []).reduce((s, u) => s + u.points, 0)} pts`
+            isNecro && match.necromundaState
+              ? `${match.necromundaState.p2Fighters.length} Fighters • ${match.necromundaState.p2Fighters.reduce((s, f) => s + f.credits, 0)} Cr`
+              : !is40k && match.starcraftState
+                ? `${match.starcraftState.p2Units.length} Squads • ${match.starcraftState.p2Units.reduce((s, u) => s + u.mineralCost, 0)} M`
+                : `${match.w40kState?.p2Units.length || 0} Units • ${(match.w40kState?.p2Units || []).reduce((s, u) => s + u.points, 0)} pts`
           }
           firstPlayerName={
-            !is40k && match.starcraftState
-              ? match.starcraftState.firstPlayerToken === 1
-                ? match.p1Name
-                : match.p2Name
-              : match.w40kState?.attackerPlayer === 2
-              ? match.p2Name
-              : match.p1Name
+            isNecro && match.necromundaState
+              ? match.necromundaState.priorityPlayer === 2
+                ? match.p2Name
+                : match.p1Name
+              : !is40k && match.starcraftState
+                ? match.starcraftState.firstPlayerToken === 1
+                  ? match.p1Name
+                  : match.p2Name
+                : match.w40kState?.attackerPlayer === 2
+                  ? match.p2Name
+                  : match.p1Name
           }
           mapConfig={match.starcraftState?.mapConfig}
           onStartBattle={(p1Img, p2Img) => {
@@ -1355,25 +1583,43 @@ export default function MatchRoomPage() {
           p1Faction={match.p1Faction}
           p2Faction={match.p2Faction}
           p1Vp={
-            is40k && match.w40kState
-              ? getW40kTotalVp(match.w40kState, 1)
-              : match.starcraftState?.p1Vp ?? 0
+            isNecro && match.necromundaState
+              ? match.necromundaState.p1Vp
+              : is40k && match.w40kState
+                ? getW40kTotalVp(match.w40kState, 1)
+                : match.starcraftState?.p1Vp ?? 0
           }
           p2Vp={
-            is40k && match.w40kState
-              ? getW40kTotalVp(match.w40kState, 2)
-              : match.starcraftState?.p2Vp ?? 0
+            isNecro && match.necromundaState
+              ? match.necromundaState.p2Vp
+              : is40k && match.w40kState
+                ? getW40kTotalVp(match.w40kState, 2)
+                : match.starcraftState?.p2Vp ?? 0
           }
           isPreGameSetup={
-            is40k ? !match.w40kState?.setupCompleted : !match.starcraftState?.setupCompleted
+            isNecro
+              ? !match.necromundaState?.setupCompleted
+              : is40k
+                ? !match.w40kState?.setupCompleted
+                : !match.starcraftState?.setupCompleted
           }
           onConfirmAction={handleConfirmEndMatchAction}
           onClose={() => setShowEndMatchModal(false)}
         />
       )}
 
-      {/* Optional Map & Terrain Setup Guide Modal (SC:TMG & Warhammer 40k) */}
-      {is40k ? (
+      {/* Optional Map & Terrain Setup Guide Modal (SC:TMG, Warhammer 40k & Necromunda) */}
+      {isNecro ? (
+        <NecromundaMapSetupModal
+          isOpen={showMapModal}
+          onClose={() => setShowMapModal(false)}
+          mapConfig={match.necromundaState?.mapConfig}
+          p1Name={match.p1Name}
+          p2Name={match.p2Name}
+          p1Faction={match.p1Faction}
+          p2Faction={match.p2Faction}
+        />
+      ) : is40k ? (
         <W40kMapSetupModal
           isOpen={showMapModal}
           onClose={() => setShowMapModal(false)}

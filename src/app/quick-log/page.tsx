@@ -7,8 +7,10 @@ import { GameSystem, MatchRoom, MatchPhoto } from '@/lib/types';
 import { generateRandomRoomCode, saveMatch, getSavedClubs, saveClubs, getCurrentUser, isProUser, getSiteSettings } from '@/lib/storage';
 import { calculateStarCraftMatchPoints } from '@/lib/swissEngine';
 import { getAllW40kFactions } from '@/lib/w40kCatalog';
+import { getAllNecromundaGangs } from '@/lib/necromundaCatalog';
 import { createInitialW40kState } from '@/lib/w40kEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
+import { createInitialNecromundaState } from '@/lib/necromundaEngine';
 import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { GameSystemSwitcher } from '@/components/GameSystemSwitcher';
 import { PageHeroBanner } from '@/components/PageHeroBanner';
@@ -32,9 +34,16 @@ export default function QuickLogPage() {
 
   const applyGameDefaults = (sys: GameSystem) => {
     setGameSystem(sys);
-    if (sys === 'w40k_11e') {
-      setP1Faction((prev) => (['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Adeptus Astartes' : prev));
-      setP2Faction((prev) => (['Terran', 'Zerg', 'Protoss'].includes(prev) ? 'Necrons' : prev));
+    if (sys === 'necromunda') {
+      const necroNames = getAllNecromundaGangs().map((g) => g.name);
+      setP1Faction((prev) => (!necroNames.includes(prev) ? 'House Escher' : prev));
+      setP2Faction((prev) => (!necroNames.includes(prev) ? 'House Goliath' : prev));
+      setP1Vp((prev) => (prev > 25 ? 6 : prev));
+      setP2Vp((prev) => (prev > 25 ? 4 : prev));
+    } else if (sys === 'w40k_11e') {
+      const w40kNames = getAllW40kFactions().map((f) => f.name);
+      setP1Faction((prev) => (!w40kNames.includes(prev) ? 'Adeptus Astartes' : prev));
+      setP2Faction((prev) => (!w40kNames.includes(prev) ? 'Necrons' : prev));
       setP1Vp((prev) => (prev <= 20 ? 78 : prev));
       setP2Vp((prev) => (prev <= 20 ? 64 : prev));
     } else {
@@ -133,8 +142,8 @@ export default function QuickLogPage() {
       p2TimerSeconds: 0,
       timerActive: false,
       currentTurnTimerActivePlayer: 1,
-      roundNumber: 5,
-      maxRounds: 5,
+      roundNumber: gameSystem === 'necromunda' ? 6 : 5,
+      maxRounds: gameSystem === 'necromunda' ? 6 : 5,
       w40kState:
         gameSystem === 'w40k_11e'
           ? {
@@ -158,6 +167,18 @@ export default function QuickLogPage() {
               p2Vp,
               p1MatchPoints: scMp.p1Mp,
               p2MatchPoints: scMp.p2Mp,
+              matchCompleted: true,
+            }
+          : undefined,
+      necromundaState:
+        gameSystem === 'necromunda'
+          ? {
+              ...createInitialNecromundaState([], [], 1000, true),
+              round: 6,
+              p1GangName: p1Faction,
+              p2GangName: p2Faction,
+              p1Vp,
+              p2Vp,
               matchCompleted: true,
             }
           : undefined,
@@ -226,11 +247,13 @@ export default function QuickLogPage() {
             />
           </div>
 
-          {/* Dynamic Faction Suggestions (includes custom WH40k faction packs) */}
+          {/* Dynamic Faction Suggestions (includes custom WH40k & Necromunda gang packs) */}
           <datalist id="quicklog-factions">
-            {gameSystem === 'w40k_11e'
-              ? getAllW40kFactions().map((f) => <option key={f.id} value={f.name} />)
-              : ['Terran', 'Zerg', 'Protoss'].map((f) => <option key={f} value={f} />)}
+            {gameSystem === 'necromunda'
+              ? getAllNecromundaGangs().map((g) => <option key={g.id} value={g.name} />)
+              : gameSystem === 'w40k_11e'
+                ? getAllW40kFactions().map((f) => <option key={f.id} value={f.name} />)
+                : ['Terran', 'Zerg', 'Protoss'].map((f) => <option key={f} value={f} />)}
           </datalist>
 
           {/* Combatants and Factions */}

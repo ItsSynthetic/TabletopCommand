@@ -9,6 +9,7 @@ import {
   StarCraftFaction,
   StarCraftUnit,
   W40kUnit,
+  NecromundaFighter,
 } from '@/lib/types';
 import {
   getCurrentUser,
@@ -20,6 +21,7 @@ import {
 import { GAME_CHANGED_EVENT, getActiveGameSystem } from '@/lib/gameSystems';
 import { StarCraftArmyCatalogPicker } from '@/components/starcraft/StarCraftArmyCatalogPicker';
 import { W40kRosterBuilder } from '@/components/w40k/W40kRosterBuilder';
+import { NecromundaRosterBuilder } from '@/components/necromunda/NecromundaRosterBuilder';
 import { AuthModal } from '@/components/AuthModal';
 import { PageHeroBanner } from '@/components/PageHeroBanner';
 import {
@@ -44,12 +46,14 @@ export default function MyArmiesPage() {
   const [showAuthModal, setShowAuthModal] = useState(false);
 
   // Builder modal state
-  const [builderMode, setBuilderMode] = useState<'none' | 'starcraft_tmg' | 'w40k_11e'>('none');
+  const [builderMode, setBuilderMode] = useState<'none' | GameSystem>('none');
   const [editingArmy, setEditingArmy] = useState<SavedArmy | null>(null);
   const [armyNameInput, setArmyNameInput] = useState('');
   const [mineralCapInput, setMineralCapInput] = useState<number>(1000);
   const [w40kPointsCapInput, setW40kPointsCapInput] = useState<number>(2000);
+  const [necroCreditsCapInput, setNecroCreditsCapInput] = useState<number>(1000);
   const [w40kEnabled, setW40kEnabled] = useState<boolean>(true);
+  const [necroEnabled, setNecroEnabled] = useState<boolean>(true);
 
   const reloadArmies = (activeUser: UserAccount | null) => {
     setArmies(getSavedArmies(undefined, activeUser?.id));
@@ -66,6 +70,7 @@ export default function MyArmiesPage() {
       const settings = getSiteSettings();
       setUser(u);
       setW40kEnabled(settings.enableW40k);
+      setNecroEnabled(settings.enableNecromunda !== false);
       setActiveGame(getActiveGameSystem(settings));
       reloadArmies(u);
     };
@@ -89,7 +94,8 @@ export default function MyArmiesPage() {
     if (!q) return true;
     const unitMatch =
       (a.scUnits || []).some((u) => u.name.toLowerCase().includes(q)) ||
-      (a.w40kUnits || []).some((u) => u.name.toLowerCase().includes(q));
+      (a.w40kUnits || []).some((u) => u.name.toLowerCase().includes(q)) ||
+      (a.necromundaFighters || []).some((f) => f.name.toLowerCase().includes(q));
     return (
       a.name.toLowerCase().includes(q) ||
       a.faction.toLowerCase().includes(q) ||
@@ -139,6 +145,28 @@ export default function MyArmiesPage() {
     setArmyNameInput('');
   };
 
+  const handleSaveNecroGang = (
+    fighters: NecromundaFighter[],
+    gangName: string,
+    houseName: string
+  ) => {
+    saveUserArmy({
+      id: editingArmy?.id || `army_necro_${Date.now()}`,
+      userId: user?.id || 'guest',
+      name: armyNameInput.trim() || gangName || `${houseName} Gang`,
+      gameSystem: 'necromunda',
+      faction: houseName,
+      cap: necroCreditsCapInput,
+      necromundaFighters: fighters,
+      createdAt: editingArmy?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+    reloadArmies(user);
+    setBuilderMode('none');
+    setEditingArmy(null);
+    setArmyNameInput('');
+  };
+
   const handleDelete = (id: string) => {
     if (confirm('Delete this saved army composition?')) {
       deleteUserArmy(id);
@@ -151,6 +179,8 @@ export default function MyArmiesPage() {
     setArmyNameInput(army.name);
     if (army.gameSystem === 'starcraft_tmg') {
       setMineralCapInput(army.cap || 1000);
+    } else if (army.gameSystem === 'necromunda') {
+      setNecroCreditsCapInput(army.cap || 1000);
     } else {
       setW40kPointsCapInput(army.cap || 2000);
     }
@@ -210,6 +240,24 @@ export default function MyArmiesPage() {
                 <span>New 40k Army</span>
               </button>
             )}
+            {necroEnabled && (
+              <button
+                onClick={() => {
+                  setEditingArmy(null);
+                  setArmyNameInput('');
+                  setNecroCreditsCapInput(1000);
+                  setBuilderMode('necromunda');
+                }}
+                className={`flex items-center space-x-1.5 px-4 py-2.5 rounded-md font-mono font-black text-xs uppercase transition-all ${
+                  activeGame === 'necromunda'
+                    ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-[#120b07] shadow-lg'
+                    : 'bg-black/60 hover:bg-black/80 text-orange-300 border border-orange-500/50 backdrop-blur-md'
+                }`}
+              >
+                <Plus className="h-4 w-4" />
+                <span>New Necromunda Gang</span>
+              </button>
+            )}
           </>
         }
       />
@@ -220,13 +268,17 @@ export default function MyArmiesPage() {
           <div className="rounded-2xl border border-tactical-800 bg-tactical-950 p-4 flex flex-wrap items-end gap-4">
             <div className="flex-1 min-w-[220px]">
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Saved Army Name
+                {builderMode === 'necromunda' ? 'Saved Gang Name' : 'Saved Army Name'}
               </label>
               <input
                 type="text"
                 value={armyNameInput}
                 onChange={(e) => setArmyNameInput(e.target.value)}
-                placeholder="e.g. Raynor Goliath Mech (1000 M)"
+                placeholder={
+                  builderMode === 'necromunda'
+                    ? 'e.g. Sump Vipers (House Escher 1000 Cr)'
+                    : 'e.g. Raynor Goliath Mech (1000 M)'
+                }
                 className="w-full rounded-xl border border-tactical-700 bg-tactical-900 px-3.5 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
               />
             </div>
@@ -249,6 +301,28 @@ export default function MyArmiesPage() {
                       }`}
                     >
                       {cap} M
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : builderMode === 'necromunda' ? (
+              <div>
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Gang Credits Budget (Cr)
+                </label>
+                <div className="flex items-center space-x-1.5">
+                  {[500, 1000, 1250, 1500, 2000].map((cap) => (
+                    <button
+                      key={cap}
+                      type="button"
+                      onClick={() => setNecroCreditsCapInput(cap)}
+                      className={`px-2.5 py-2 rounded-sm text-xs font-mono font-bold border ${
+                        necroCreditsCapInput === cap
+                          ? 'bg-orange-500 text-[#120b07] border-orange-400'
+                          : 'bg-[#101418] text-slate-400 border-[#2b3440] hover:text-white'
+                      }`}
+                    >
+                      {cap} Cr
                     </button>
                   ))}
                 </div>
@@ -290,6 +364,18 @@ export default function MyArmiesPage() {
                 setEditingArmy(null);
               }}
             />
+          ) : builderMode === 'necromunda' ? (
+            <NecromundaRosterBuilder
+              currentFighters={editingArmy?.necromundaFighters || []}
+              initialGang={editingArmy?.faction}
+              initialGangName={armyNameInput || editingArmy?.name}
+              creditsCap={necroCreditsCapInput}
+              onSaveRoster={handleSaveNecroGang}
+              onCancel={() => {
+                setBuilderMode('none');
+                setEditingArmy(null);
+              }}
+            />
           ) : (
             <W40kRosterBuilder
               currentUnits={editingArmy?.w40kUnits || []}
@@ -315,13 +401,13 @@ export default function MyArmiesPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search your saved armies by name, faction, or unit (e.g. Goliath, Stalker)..."
+            placeholder="Search saved armies & gangs by name, faction, or fighter (e.g. Escher, Goliath, Stalker)..."
             className="w-full rounded-xl border border-tactical-700 bg-tactical-900 pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
           />
         </div>
 
-        <div className="flex space-x-1.5 p-1 rounded-xl bg-tactical-900 border border-tactical-800 text-xs">
-          {(['all', 'starcraft_tmg', 'w40k_11e'] as const).map((sys) => (
+        <div className="flex flex-wrap gap-1.5 p-1 rounded-xl bg-tactical-900 border border-tactical-800 text-xs">
+          {(['all', 'starcraft_tmg', 'w40k_11e', 'necromunda'] as const).map((sys) => (
             <button
               key={sys}
               onClick={() => setFilterSystem(sys)}
@@ -331,7 +417,13 @@ export default function MyArmiesPage() {
                   : 'text-slate-400 hover:text-white'
               }`}
             >
-              {sys === 'all' ? 'All Systems' : sys === 'starcraft_tmg' ? 'StarCraft: TMG' : 'Warhammer 40k'}
+              {sys === 'all'
+                ? 'All Systems'
+                : sys === 'starcraft_tmg'
+                  ? 'StarCraft: TMG'
+                  : sys === 'necromunda'
+                    ? 'Necromunda'
+                    : 'Warhammer 40k'}
             </button>
           ))}
         </div>
@@ -341,19 +433,26 @@ export default function MyArmiesPage() {
       {filteredArmies.length === 0 ? (
         <div className="rounded-3xl border border-tactical-800 bg-tactical-950 p-12 text-center space-y-3">
           <Bookmark className="h-10 w-10 text-slate-600 mx-auto" />
-          <h3 className="text-base font-bold text-white">No Saved Armies Yet</h3>
+          <h3 className="text-base font-bold text-white">No Saved Rosters Yet</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            Click <strong>New StarCraft Army</strong> or <strong>New 40k Army</strong> above to build and save your favorite rosters. You can select them instantly when starting any match!
+            Click <strong>New StarCraft Army</strong>, <strong>New 40k Army</strong>, or <strong>New Necromunda Gang</strong> above to build and save rosters for 1-tap loading at any table!
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredArmies.map((army) => {
             const isSc = army.gameSystem === 'starcraft_tmg';
-            const totalCost = isSc
-              ? (army.scUnits || []).reduce((s, u) => s + u.mineralCost, 0)
-              : (army.w40kUnits || []).reduce((s, u) => s + u.points, 0);
-            const unitCount = isSc ? army.scUnits?.length || 0 : army.w40kUnits?.length || 0;
+            const isNecro = army.gameSystem === 'necromunda';
+            const totalCost = isNecro
+              ? (army.necromundaFighters || []).reduce((s, f) => s + f.credits, 0)
+              : isSc
+                ? (army.scUnits || []).reduce((s, u) => s + u.mineralCost, 0)
+                : (army.w40kUnits || []).reduce((s, u) => s + u.points, 0);
+            const unitCount = isNecro
+              ? army.necromundaFighters?.length || 0
+              : isSc
+                ? army.scUnits?.length || 0
+                : army.w40kUnits?.length || 0;
 
             return (
               <div
@@ -364,26 +463,37 @@ export default function MyArmiesPage() {
                   <div className="flex items-center justify-between mb-2">
                     <span
                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${
-                        isSc
-                          ? 'border-cyan-500/40 bg-cyan-950/30 text-cyan-300'
-                          : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
+                        isNecro
+                          ? 'border-orange-500/40 bg-orange-950/35 text-orange-300'
+                          : isSc
+                            ? 'border-cyan-500/40 bg-cyan-950/30 text-cyan-300'
+                            : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
                       }`}
                     >
-                      {isSc ? 'StarCraft: TMG' : 'Warhammer 40k 11th'}
+                      {isNecro ? 'Necromunda Underhive' : isSc ? 'StarCraft: TMG' : 'Warhammer 40k 11th'}
                     </span>
                     <span className="font-mono text-xs font-bold text-slate-300">
-                      {totalCost} / {army.cap} {isSc ? 'M' : 'pts'}
+                      {totalCost} / {army.cap} {isNecro ? 'Cr' : isSc ? 'M' : 'pts'}
                     </span>
                   </div>
 
                   <h3 className="text-base font-bold text-white">{army.name}</h3>
                   <p className="text-xs text-slate-400 mb-3">
                     {army.faction}
-                    {!isSc && army.detachment ? ` · ${army.detachment}` : ''} • {unitCount}{' '}
-                    {isSc ? 'Squads' : 'Units'}
+                    {!isSc && !isNecro && army.detachment ? ` · ${army.detachment}` : ''} • {unitCount}{' '}
+                    {isNecro ? 'Fighters' : isSc ? 'Squads' : 'Units'}
                   </p>
 
                   <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                    {isNecro &&
+                      (army.necromundaFighters || []).map((f) => (
+                        <div key={f.id} className="text-[11px] text-slate-300 flex justify-between">
+                          <span className="truncate">
+                            {f.name} <span className="text-slate-500">({f.role})</span>
+                          </span>
+                          <span className="font-mono text-orange-400 shrink-0 ml-2">{f.credits} Cr</span>
+                        </div>
+                      ))}
                     {isSc &&
                       (army.scUnits || []).map((u) => (
                         <div key={u.id} className="text-[11px] text-slate-300 flex justify-between">
@@ -392,6 +502,7 @@ export default function MyArmiesPage() {
                         </div>
                       ))}
                     {!isSc &&
+                      !isNecro &&
                       (army.w40kUnits || []).map((u) => (
                         <div key={u.id} className="text-[11px] text-slate-300 flex justify-between">
                           <span className="truncate">{u.name}</span>

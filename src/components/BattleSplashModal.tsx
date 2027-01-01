@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Swords, MapPin, Flag, Shield, Radio, Play, Check } from 'lucide-react';
+import { Swords, MapPin, Flag, Shield, Radio, Flame, Play, Check } from 'lucide-react';
 import { GameSystem, StarCraftMapConfig } from '@/lib/types';
 import {
   FACTION_PORTRAITS,
@@ -92,15 +92,19 @@ export function BattleSplashModal({
         {/* Top Broadcast Bar */}
         <div className="bg-[#050c12] border-b border-[#183446] px-4 sm:px-5 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2 font-mono text-[11px] sm:text-xs font-black uppercase tracking-widest text-[#38f288]">
-            {gameSystem === 'starcraft_tmg' ? (
+            {gameSystem === 'necromunda' ? (
+              <Flame className="h-4 w-4 text-orange-400 shrink-0" />
+            ) : gameSystem === 'starcraft_tmg' ? (
               <Radio className="h-4 w-4 text-cyan-400 shrink-0" />
             ) : (
               <Shield className="h-4 w-4 text-amber-400 shrink-0" />
             )}
             <span>
-              {gameSystem === 'starcraft_tmg'
-                ? 'STARCRAFT: TMG // SECTOR ENGAGEMENT'
-                : 'WARHAMMER 40,000 // BATTLEFIELD BRIEFING'}
+              {gameSystem === 'necromunda'
+                ? 'NECROMUNDA // UNDERHIVE GANG SKIRMISH'
+                : gameSystem === 'starcraft_tmg'
+                  ? 'STARCRAFT: TMG // SECTOR ENGAGEMENT'
+                  : 'WARHAMMER 40,000 // BATTLEFIELD BRIEFING'}
             </span>
           </div>
           <span className="font-mono text-xs font-bold text-amber-400">ROOM: {roomCode}</span>

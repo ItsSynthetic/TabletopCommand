@@ -8,6 +8,7 @@ import { getSavedTournaments, saveTournaments, getCurrentUser } from '@/lib/stor
 import { generateSwissPairings, calculateOWP } from '@/lib/swissEngine';
 import { createInitialStarCraftState } from '@/lib/starcraftEngine';
 import { createInitialW40kState } from '@/lib/w40kEngine';
+import { createInitialNecromundaState } from '@/lib/necromundaEngine';
 import { SAMPLE_W40K_ARMIES } from '@/lib/seedData';
 import { SwissPairingsView } from '@/components/tournaments/SwissPairingsView';
 import { StandingsTable } from '@/components/tournaments/StandingsTable';
@@ -120,6 +121,7 @@ export default function TournamentDetailPage() {
         `${shortTag}-R${p.round}-T${String(p.tableNumber).padStart(2, '0')}`;
 
       const is40k = targetTournament.gameSystem === 'w40k_11e';
+      const isNecro = targetTournament.gameSystem === 'necromunda';
       const now = new Date().toISOString();
       const newRoom: MatchRoom = {
         id: `match_${code}_${Date.now()}`,
@@ -142,12 +144,15 @@ export default function TournamentDetailPage() {
         timerActive: false,
         currentTurnTimerActivePlayer: 1,
         roundNumber: 1,
-        maxRounds: 5,
+        maxRounds: isNecro ? 6 : 5,
         w40kState: is40k
           ? createInitialW40kState([], [], targetTournament.pointsCap || 2000, false)
           : undefined,
-        starcraftState: !is40k
+        starcraftState: !is40k && !isNecro
           ? createInitialStarCraftState([], [], targetTournament.pointsCap || 1000, false)
+          : undefined,
+        necromundaState: isNecro
+          ? createInitialNecromundaState([], [], targetTournament.pointsCap || 1000, false)
           : undefined,
         logs: [
           {
@@ -225,7 +230,11 @@ export default function TournamentDetailPage() {
             <h1 className="text-xl font-black text-white">{tournament.name}</h1>
             <p className="text-xs text-slate-400">
               Round {tournament.currentRound} of {tournament.roundsCount} •{' '}
-              {tournament.gameSystem === 'w40k_11e' ? 'Warhammer 40k 11th' : 'StarCraft: TMG'}
+              {tournament.gameSystem === 'necromunda'
+                ? 'Necromunda (Underhive)'
+                : tournament.gameSystem === 'w40k_11e'
+                  ? 'Warhammer 40k 11th'
+                  : 'StarCraft: TMG'}
             </p>
           </div>
         </div>

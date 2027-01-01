@@ -28,7 +28,7 @@ export function StandingsTable({
             <th className="px-4 py-3">Player</th>
             <th className="px-4 py-3">Faction</th>
             <th className="px-4 py-3">Record (W-L-D)</th>
-            {gameSystem === 'w40k_11e' ? (
+            {gameSystem === 'w40k_11e' || gameSystem === 'necromunda' ? (
               <>
                 <th className="px-4 py-3">Total VP</th>
                 <th className="px-4 py-3">OWP</th>
@@ -91,7 +91,7 @@ export function StandingsTable({
                 <td className="px-4 py-3 font-mono">
                   {p.wins}-{p.losses}-{p.draws}
                 </td>
-                {gameSystem === 'w40k_11e' ? (
+                {gameSystem === 'w40k_11e' || gameSystem === 'necromunda' ? (
                   <>
                     <td className="px-4 py-3 font-mono font-bold text-amber-400">{p.totalVp}</td>
                     <td className="px-4 py-3 font-mono text-slate-400">

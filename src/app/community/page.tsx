@@ -91,7 +91,7 @@ export default function CommunityPage() {
       const u = getCurrentUser();
       setUser(u);
       setPosts(getForumPosts());
-      setSavedArmies(getSavedArmies('starcraft_tmg', u?.id));
+      setSavedArmies(getSavedArmies(undefined, u?.id));
     };
     sync();
     window.addEventListener('tabletop-settings-changed', sync);
@@ -136,9 +136,17 @@ export default function CommunityPage() {
 
     const chosenArmy = savedArmies.find((a) => a.id === attachedArmyId);
     const armySummary = chosenArmy
-      ? `${chosenArmy.faction} (${chosenArmy.name} — ${chosenArmy.cap}M): ${(chosenArmy.scUnits || [])
-          .map((u) => u.name)
-          .join(', ')}`
+      ? chosenArmy.gameSystem === 'necromunda'
+        ? `${chosenArmy.faction} (${chosenArmy.name} — ${chosenArmy.cap} Cr): ${(chosenArmy.necromundaFighters || [])
+            .map((f) => f.name)
+            .join(', ')}`
+        : chosenArmy.gameSystem === 'w40k_11e'
+          ? `${chosenArmy.faction} (${chosenArmy.name} — ${chosenArmy.cap} pts): ${(chosenArmy.w40kUnits || [])
+              .map((u) => u.name)
+              .join(', ')}`
+          : `${chosenArmy.faction} (${chosenArmy.name} — ${chosenArmy.cap}M): ${(chosenArmy.scUnits || [])
+              .map((u) => u.name)
+              .join(', ')}`
       : undefined;
 
     const created: ForumPost = {
@@ -146,7 +154,7 @@ export default function CommunityPage() {
       title: newTitle.trim(),
       content: newContent.trim(),
       category: newCategory,
-      gameSystem: 'starcraft_tmg',
+      gameSystem: chosenArmy?.gameSystem || 'both',
       authorId: user.id,
       authorName: user.displayName,
       authorRole: role,

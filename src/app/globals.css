@@ -65,18 +65,49 @@ html[data-game-theme='w40k'] {
   --world-vignette: #0b0806;
 }
 
+/* =====================================================
+   NECROMUNDA — INDUSTRIAL UNDERHIVE SUMP & RUST THEME
+   Rusted steel obsidian, sodium-orange floodlights & sump lime
+   ===================================================== */
+html[data-game-theme='necromunda'] {
+  --bg-primary: #0c0907;
+  --bg-surface: rgba(21, 15, 11, 0.82);
+  --bg-surface-solid: #17110d;
+  --bg-elevated: rgba(31, 21, 14, 0.9);
+  --border-subtle: rgba(249, 115, 22, 0.2);
+  --border-strong: rgba(249, 115, 22, 0.45);
+  --border-accent: #f97316;
+  --text-primary: #f6efe6;
+  --text-muted: #b39f8c;
+  --accent-main: #f97316;
+  --accent-secondary: #84cc16;
+  --accent-glow: rgba(249, 115, 22, 0.24);
+  --world-vignette: #0c0907;
+}
+
 /* World-Specific Display Typography */
 .world-display-title {
   letter-spacing: -0.02em;
+  line-height: 1.14;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 html[data-game-theme='w40k']:not([data-visual-mode='simple']) .world-display-title {
-  font-family: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
-  letter-spacing: 0.03em;
+  font-family: 'Times New Roman', 'Palatino Linotype', 'Book Antiqua', serif;
+  font-weight: 700;
+  font-variant-numeric: lining-nums;
+  letter-spacing: 0.04em;
+  line-height: 1.16;
+}
+
+html[data-game-theme='necromunda']:not([data-visual-mode='simple']) .world-display-title {
+  letter-spacing: 0.02em;
+  line-height: 1.08;
 }
 
 html[data-game-theme='starcraft']:not([data-visual-mode='simple']) .world-display-title {
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
 }
 
 body {

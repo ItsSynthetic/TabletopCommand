@@ -577,6 +577,46 @@ export async function PUT(
         }
       }
 
+      if (prevRoom.necromundaState && sanitizedRoom.necromundaState) {
+        if (seatNum === 1) {
+          sanitizedRoom.necromundaState.p2Tactics = prevRoom.necromundaState.p2Tactics;
+          if (
+            editScope === 'manual' &&
+            unitsChanged(
+              prevRoom.necromundaState.p2Fighters,
+              sanitizedRoom.necromundaState.p2Fighters
+            )
+          ) {
+            return NextResponse.json(
+              {
+                error:
+                  'Anti-cheat lock: You cannot manually edit your opponent’s gang fighters or status.',
+                antiCheatBlocked: true,
+              },
+              { status: 403 }
+            );
+          }
+        } else {
+          sanitizedRoom.necromundaState.p1Tactics = prevRoom.necromundaState.p1Tactics;
+          if (
+            editScope === 'manual' &&
+            unitsChanged(
+              prevRoom.necromundaState.p1Fighters,
+              sanitizedRoom.necromundaState.p1Fighters
+            )
+          ) {
+            return NextResponse.json(
+              {
+                error:
+                  'Anti-cheat lock: You cannot manually edit your opponent’s gang fighters or status.',
+                antiCheatBlocked: true,
+              },
+              { status: 403 }
+            );
+          }
+        }
+      }
+
       const tryingToEnd =
         prevRoom.status !== 'completed' &&
         (sanitizedRoom.status === 'completed' || sanitizedRoom.status === 'abandoned');
@@ -617,13 +657,17 @@ export async function PUT(
     const justCompleted = prevRoom.status !== 'completed' && sanitizedRoom.status === 'completed';
     if (justCompleted) {
       const p1Vp =
-        sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
-          ? getW40kTotalVp(sanitizedRoom.w40kState, 1)
-          : sanitizedRoom.starcraftState?.p1Vp ?? 0;
+        sanitizedRoom.gameSystem === 'necromunda' && sanitizedRoom.necromundaState
+          ? sanitizedRoom.necromundaState.p1Vp
+          : sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
+            ? getW40kTotalVp(sanitizedRoom.w40kState, 1)
+            : sanitizedRoom.starcraftState?.p1Vp ?? 0;
       const p2Vp =
-        sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
-          ? getW40kTotalVp(sanitizedRoom.w40kState, 2)
-          : sanitizedRoom.starcraftState?.p2Vp ?? 0;
+        sanitizedRoom.gameSystem === 'necromunda' && sanitizedRoom.necromundaState
+          ? sanitizedRoom.necromundaState.p2Vp
+          : sanitizedRoom.gameSystem === 'w40k_11e' && sanitizedRoom.w40kState
+            ? getW40kTotalVp(sanitizedRoom.w40kState, 2)
+            : sanitizedRoom.starcraftState?.p2Vp ?? 0;
 
       // 1. Save match snapshot to both players' cloud Match History
       const participantUserIds = Array.from(
@@ -735,12 +779,36 @@ export async function PUT(
           const m2 = club.members.find((m) => m.name.trim().toLowerCase() === p2Lower);
           if (m1 && m2 && m1.id !== m2.id) {
             const is40k = sanitizedRoom.gameSystem === 'w40k_11e';
-            const r1 = is40k ? m1.w40kRating : m1.starcraftRating;
-            const r2 = is40k ? m2.w40kRating : m2.starcraftRating;
+            const isNecro = sanitizedRoom.gameSystem === 'necromunda';
+            const r1 = isNecro
+              ? (m1.necromundaRating ?? 1500)
+              : is40k
+                ? m1.w40kRating
+                : m1.starcraftRating;
+            const r2 = isNecro
+              ? (m2.necromundaRating ?? 1500)
+              : is40k
+                ? m2.w40kRating
+                : m2.starcraftRating;
             const e1 = 1 / (1 + Math.pow(10, (r2 - r1) / 400));
             const s1 = p1Vp > p2Vp ? 1 : p2Vp > p1Vp ? 0 : 0.5;
             const delta = Math.round(24 * (s1 - e1));
-            if (is40k) {
+            if (isNecro) {
+              m1.necromundaRating = Math.max(800, r1 + delta);
+              m2.necromundaRating = Math.max(800, r2 - delta);
+              m1.necromundaStats = m1.necromundaStats || { played: 0, wins: 0, winRate: 0 };
+              m2.necromundaStats = m2.necromundaStats || { played: 0, wins: 0, winRate: 0 };
+              m1.necromundaStats.played += 1;
+              m2.necromundaStats.played += 1;
+              if (s1 === 1) m1.necromundaStats.wins += 1;
+              if (s1 === 0) m2.necromundaStats.wins += 1;
+              m1.necromundaStats.winRate = Math.round(
+                (m1.necromundaStats.wins / m1.necromundaStats.played) * 100
+              );
+              m2.necromundaStats.winRate = Math.round(
+                (m2.necromundaStats.wins / m2.necromundaStats.played) * 100
+              );
+            } else if (is40k) {
               m1.w40kRating = Math.max(800, r1 + delta);
               m2.w40kRating = Math.max(800, r2 - delta);
               m1.w40kStats.played += 1;

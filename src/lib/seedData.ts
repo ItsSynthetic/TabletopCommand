@@ -3,6 +3,8 @@
 import {
   W40kUnit,
   StarCraftUnit,
+  NecromundaFighter,
+  GameSystem,
   Tournament,
   Club,
   MatchRoom,
@@ -10,6 +12,66 @@ import {
 import { SAMPLE_W40K_SECONDARIES, SAMPLE_STARCRAFT_TACTICAL_CARDS } from './constants';
 import { createInitialW40kState } from './w40kEngine';
 import { createInitialStarCraftState } from './starcraftEngine';
+import { createInitialNecromundaState } from './necromundaEngine';
+import { BUILTIN_NECROMUNDA_GANGS, instantiateNecromundaArchetype } from './necromundaCatalog';
+
+function buildSeedNecroGang(
+  gangId: string,
+  entries: Array<{ archId: string; customName?: string }>
+): NecromundaFighter[] {
+  const pack =
+    BUILTIN_NECROMUNDA_GANGS.find((g) => g.id === gangId) || BUILTIN_NECROMUNDA_GANGS[0];
+  return entries
+    .map(({ archId, customName }) => {
+      const arch = pack.archetypes.find((a) => a.id === archId) || pack.archetypes[0];
+      return instantiateNecromundaArchetype(arch, pack.name, customName);
+    })
+    .filter(Boolean);
+}
+
+// ==========================================
+// NECROMUNDA (UNDERHIVE) SAMPLE GANGS
+// ==========================================
+
+export const SAMPLE_NECROMUNDA_GANGS: {
+  name: string;
+  faction: string;
+  credits: number;
+  fighters: NecromundaFighter[];
+}[] = (() => {
+  const escher = buildSeedNecroGang('house_escher', [
+    { archId: 'esch_queen', customName: 'Vexia Blade (Gang Queen)' },
+    { archId: 'esch_matriarch', customName: 'Nyra Spark (Matriarch)' },
+    { archId: 'esch_maiden', customName: 'Sable Fang (Death-Maiden)' },
+    { archId: 'esch_sister_las', customName: 'Kira (Gang Sister)' },
+    { archId: 'esch_sister_las', customName: 'Talia (Gang Sister)' },
+    { archId: 'esch_sister_las', customName: 'Rhea (Gang Sister)' },
+    { archId: 'esch_little', customName: 'Jinx (Little Sister)' },
+  ]);
+  const goliath = buildSeedNecroGang('house_goliath', [
+    { archId: 'gol_tyrant', customName: 'Krag Ironfist (Forge Tyrant)' },
+    { archId: 'gol_boss', customName: 'Vorg Slag (Forge Boss)' },
+    { archId: 'gol_stimmer', customName: 'Brutok (Stimmer)' },
+    { archId: 'gol_bruiser_stub', customName: 'Gorn (Bruiser)' },
+    { archId: 'gol_bruiser_shotgun', customName: 'Drax (Bruiser)' },
+    { archId: 'gol_bruiser_stub', customName: 'Thane (Bruiser)' },
+    { archId: 'gol_bully', customName: 'Scab (Forge-Born Bully)' },
+  ]);
+  return [
+    {
+      name: 'Sump Vipers (House Escher)',
+      faction: 'House Escher',
+      credits: escher.reduce((s, f) => s + f.credits, 0),
+      fighters: escher,
+    },
+    {
+      name: 'Slag-Furnace Maulers (House Goliath)',
+      faction: 'House Goliath',
+      credits: goliath.reduce((s, f) => s + f.credits, 0),
+      fighters: goliath,
+    },
+  ];
+})();
 
 // ==========================================
 // WARHAMMER 40,000 (11th ED) SAMPLE ARMIES
@@ -891,6 +953,56 @@ export const SAMPLE_TOURNAMENTS: Tournament[] = [
     ],
     pairings: [],
   },
+  {
+    id: 'tourney_necro_primus',
+    name: 'Hive Primus Sump Brawl — Necromunda',
+    gameSystem: 'necromunda',
+    pointsCap: 1000,
+    roundsCount: 3,
+    currentRound: 0,
+    status: 'registration',
+    organizerName: 'Kal Jerico',
+    location: 'Melbourne, Victoria',
+    region: 'Victoria',
+    venue: 'Underhive Sector 13 — Docklands',
+    date: 'Jan 24, 2027',
+    createdAt: new Date().toISOString(),
+    participants: [
+      {
+        id: 'necro_p1',
+        name: 'Vexia Blade',
+        faction: 'House Escher',
+        rosterSummary: 'Sump Vipers (1000 Cr · 7 Fighters)',
+        rosterPointsOrMinerals: 1000,
+        rosterLocked: true,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        totalVp: 0,
+        matchPoints: 0,
+        tournamentPoints: 0,
+        opponentsWinRate: 0.5,
+        isDropped: false,
+      },
+      {
+        id: 'necro_p2',
+        name: 'Krag Ironfist',
+        faction: 'House Goliath',
+        rosterSummary: 'Slag-Furnace Maulers (1000 Cr · 7 Fighters)',
+        rosterPointsOrMinerals: 1000,
+        rosterLocked: true,
+        wins: 0,
+        losses: 0,
+        draws: 0,
+        totalVp: 0,
+        matchPoints: 0,
+        tournamentPoints: 0,
+        opponentsWinRate: 0.5,
+        isDropped: false,
+      },
+    ],
+    pairings: [],
+  },
 ];
 
 // ==========================================
@@ -902,9 +1014,9 @@ export const SAMPLE_CLUBS: Club[] = [
     id: 'club_iron_citadel',
     name: 'Iron Citadel Wargaming Society',
     slug: 'iron-citadel',
-    description: 'Premier tabletop miniatures club running competitive Warhammer 40k and StarCraft TMG leagues.',
+    description: 'Premier tabletop miniatures club running competitive Warhammer 40k, StarCraft TMG, and Necromunda Underhive leagues.',
     inviteCode: 'CITADEL-40K',
-    matchHistoryCount: 142,
+    matchHistoryCount: 158,
     createdAt: new Date().toISOString(),
     members: [
       {
@@ -913,8 +1025,10 @@ export const SAMPLE_CLUBS: Club[] = [
         role: 'owner',
         w40kRating: 1740,
         starcraftRating: 1590,
+        necromundaRating: 1630,
         w40kStats: { played: 28, wins: 22, winRate: 78.5 },
         starcraftStats: { played: 14, wins: 9, winRate: 64.2 },
+        necromundaStats: { played: 11, wins: 8, winRate: 72.7 },
       },
       {
         id: 'm_2',
@@ -922,8 +1036,10 @@ export const SAMPLE_CLUBS: Club[] = [
         role: 'officer',
         w40kRating: 1620,
         starcraftRating: 1880,
+        necromundaRating: 1715,
         w40kStats: { played: 18, wins: 12, winRate: 66.6 },
         starcraftStats: { played: 32, wins: 27, winRate: 84.3 },
+        necromundaStats: { played: 14, wins: 11, winRate: 78.6 },
       },
       {
         id: 'm_3',
@@ -931,8 +1047,10 @@ export const SAMPLE_CLUBS: Club[] = [
         role: 'member',
         w40kRating: 1680,
         starcraftRating: 1510,
+        necromundaRating: 1560,
         w40kStats: { played: 22, wins: 16, winRate: 72.7 },
         starcraftStats: { played: 10, wins: 6, winRate: 60.0 },
+        necromundaStats: { played: 9, wins: 5, winRate: 55.5 },
       },
       {
         id: 'm_4',
@@ -940,8 +1058,10 @@ export const SAMPLE_CLUBS: Club[] = [
         role: 'member',
         w40kRating: 1490,
         starcraftRating: 1720,
+        necromundaRating: 1525,
         w40kStats: { played: 15, wins: 8, winRate: 53.3 },
         starcraftStats: { played: 24, wins: 17, winRate: 70.8 },
+        necromundaStats: { played: 8, wins: 4, winRate: 50.0 },
       },
       {
         id: 'm_5',
@@ -949,8 +1069,10 @@ export const SAMPLE_CLUBS: Club[] = [
         role: 'member',
         w40kRating: 1540,
         starcraftRating: 1420,
+        necromundaRating: 1665,
         w40kStats: { played: 19, wins: 11, winRate: 57.8 },
         starcraftStats: { played: 8, wins: 4, winRate: 50.0 },
+        necromundaStats: { played: 13, wins: 9, winRate: 69.2 },
       },
     ],
   },
@@ -959,8 +1081,108 @@ export const SAMPLE_CLUBS: Club[] = [
 // Pre-packaged demo match room for instant testing
 export function createDemoMatchRoom(
   roomCode: string = 'WAAAGH-42',
-  system: 'w40k_11e' | 'starcraft_tmg' = 'w40k_11e'
+  system: GameSystem = 'w40k_11e'
 ): MatchRoom {
+  if (system === 'necromunda') {
+    const baseState = createInitialNecromundaState(
+      SAMPLE_NECROMUNDA_GANGS[0].fighters,
+      SAMPLE_NECROMUNDA_GANGS[1].fighters,
+      1000,
+      true
+    );
+    // Start Demo in Round 2 Action Phase with realistic Underhive battlefield damage/pinning
+    baseState.round = 2;
+    baseState.phase = 'action';
+    baseState.priorityPlayer = 1;
+    baseState.activePlayer = 1;
+    baseState.p1Vp = 3;
+    baseState.p2Vp = 2;
+    baseState.p1Fighters = baseState.p1Fighters.map((f, idx) => ({
+      ...f,
+      isReady: idx !== 3,
+      actionsRemaining: idx !== 3 ? 2 : 0,
+      status: idx === 4 ? 'pinned' : 'standing',
+    }));
+    baseState.p2Fighters = baseState.p2Fighters.map((f, idx) => ({
+      ...f,
+      isReady: idx !== 2,
+      actionsRemaining: idx !== 2 ? 2 : 0,
+      fleshWounds: idx === 1 ? 1 : 0,
+      status: idx === 5 ? 'seriously_injured' : idx === 3 ? 'pinned' : 'standing',
+      currentWounds: idx === 5 ? 0 : f.wounds,
+    }));
+    baseState.lastActionLog =
+      'Round 2 Action Phase — House Escher holds Priority! Select a READY fighter to activate (2 Actions).';
+
+    return {
+      id: 'demo_match_necro',
+      roomCode: roomCode || 'HIVE-13',
+      gameSystem: 'necromunda',
+      status: 'in_progress',
+      depthModeP1: 'guided',
+      depthModeP2: 'guided',
+      p1Name: 'Vexia Blade',
+      p2Name: 'Krag Ironfist',
+      p1Faction: 'House Escher',
+      p2Faction: 'House Goliath',
+      p1TimerSeconds: 2700,
+      p2TimerSeconds: 2640,
+      elapsedSeconds: 840,
+      timerRunning: false,
+      timerActive: false,
+      currentTurnTimerActivePlayer: 1,
+      roundNumber: 2,
+      maxRounds: 6,
+      necromundaState: baseState,
+      logs: [
+        {
+          id: 'l_necro_1',
+          timestamp: new Date(Date.now() - 1000 * 60 * 14).toLocaleTimeString(),
+          round: 1,
+          player: 1,
+          title: 'Round 1 Sump Shootout',
+          description: 'Escher Matriarch pinned Goliath Bruiser with Plasma Gun and inflicted 1 Flesh Wound (-1 T) on Forge Boss.',
+          category: 'wound',
+        },
+        {
+          id: 'l_necro_2',
+          timestamp: new Date(Date.now() - 1000 * 60 * 6).toLocaleTimeString(),
+          round: 1,
+          player: 2,
+          title: 'End Phase Bottle Check Passed',
+          description: 'House Goliath rolled D6(3) + 1 Seriously Injured = 4 ≤ Starting Crew 7 — held nerve!',
+          category: 'phase',
+        },
+      ],
+      sharedRefereeChat: [
+        {
+          id: 'rc_necro_1',
+          sender: 'player1',
+          senderName: 'Vexia Blade',
+          message: 'My Escher Gang Sister is Pinned after a stub cannon hit. Can she stand up and still shoot this activation?',
+          timestamp: '19:14',
+        },
+        {
+          id: 'rc_necro_2',
+          sender: 'referee',
+          senderName: 'Gemini Rules Referee',
+          message: 'Yes! Standing Up is a Basic Action (1 Action) that switches her from Prone & Pinned back to Standing & Active. She can then spend her 2nd Action on Shoot (Basic) with her Lasgun.',
+          timestamp: '19:14',
+          citation: {
+            sourceDocument: 'Necromunda Core Rulebook (Underhive)',
+            sectionTitle: 'Action Phase — Fighter Status, Pinning & Stand Up',
+            pageNumber: 62,
+            exactSnippet: 'A Prone & Pinned fighter may perform a Stand Up (Basic) action to return to Standing & Active, leaving 1 Action remaining.',
+          },
+          tacticalAdvice: 'Remember: if you take an Aim (Basic) action instead of moving, you cannot shoot until next round — here Stand Up + Shoot is your strongest sequence.',
+        },
+      ],
+      verified: false,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   if (system === 'w40k_11e') {
     return {
       id: 'demo_match_40k',

@@ -11,6 +11,7 @@ const DEFAULT_SETTINGS: SiteFeatureFlags = {
   enableRules: true,
   enableQuickLog: true,
   enableW40k: true,
+  enableNecromunda: true,
 };
 
 export async function GET() {
@@ -75,6 +76,10 @@ export async function PUT(req: Request) {
           : current.enableQuickLog,
       enableW40k:
         typeof incoming.enableW40k === 'boolean' ? incoming.enableW40k : current.enableW40k,
+      enableNecromunda:
+        typeof incoming.enableNecromunda === 'boolean'
+          ? incoming.enableNecromunda
+          : current.enableNecromunda ?? true,
     };
 
     if (env.DB) {

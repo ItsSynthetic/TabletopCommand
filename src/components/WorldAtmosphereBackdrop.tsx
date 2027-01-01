@@ -46,6 +46,7 @@ export function WorldAtmosphereBackdrop() {
 
   const def = getGameSystemDef(activeGame);
   const is40k = activeGame === 'w40k_11e';
+  const isNecro = activeGame === 'necromunda';
 
   return (
     <div
@@ -65,7 +66,9 @@ export function WorldAtmosphereBackdrop() {
       <div
         className="absolute inset-0"
         style={{
-          background: is40k
+          background: isNecro
+            ? 'radial-gradient(ellipse 80% 55% at 65% 0%, rgba(249,115,22,0.16) 0%, transparent 65%), radial-gradient(ellipse 50% 40% at 25% 100%, rgba(132,204,22,0.08) 0%, transparent 60%), linear-gradient(180deg, rgba(12,9,7,0.45) 0%, rgba(12,9,7,0.84) 52%, #0c0907 95%)'
+            : is40k
             ? 'radial-gradient(ellipse 80% 55% at 65% 0%, rgba(217,155,38,0.14) 0%, transparent 65%), linear-gradient(180deg, rgba(11,8,6,0.45) 0%, rgba(11,8,6,0.82) 52%, #0b0806 95%)'
             : 'radial-gradient(ellipse 80% 55% at 65% 0%, rgba(56,189,248,0.14) 0%, transparent 65%), linear-gradient(180deg, rgba(8,12,18,0.42) 0%, rgba(8,12,18,0.82) 52%, #080c12 95%)',
         }}

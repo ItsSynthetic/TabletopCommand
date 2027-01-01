@@ -57,6 +57,7 @@ export function PageHeroBanner({
 
   const def = getGameSystemDef(activeGame);
   const is40k = activeGame === 'w40k_11e';
+  const isNecro = activeGame === 'necromunda';
   const imageSrc =
     scene === 'armory'
       ? def.artwork.armoryScene
@@ -92,7 +93,9 @@ export function PageHeroBanner({
       <div
         className="absolute inset-0"
         style={{
-          background: is40k
+          background: isNecro
+            ? 'linear-gradient(95deg, rgba(12,9,7,0.94) 0%, rgba(12,9,7,0.78) 52%, rgba(12,9,7,0.38) 100%), linear-gradient(180deg, rgba(12,9,7,0.2) 0%, rgba(12,9,7,0.88) 100%)'
+            : is40k
             ? 'linear-gradient(95deg, rgba(11,8,6,0.94) 0%, rgba(11,8,6,0.78) 52%, rgba(11,8,6,0.38) 100%), linear-gradient(180deg, rgba(11,8,6,0.2) 0%, rgba(11,8,6,0.85) 100%)'
             : 'linear-gradient(95deg, rgba(8,12,18,0.94) 0%, rgba(8,12,18,0.76) 52%, rgba(8,12,18,0.35) 100%), linear-gradient(180deg, rgba(8,12,18,0.2) 0%, rgba(8,12,18,0.85) 100%)',
         }}
@@ -102,12 +105,12 @@ export function PageHeroBanner({
         <div className="max-w-2xl space-y-1.5">
           <div
             className={`font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-[0.22em] ${
-              is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
+              isNecro ? 'text-orange-400' : is40k ? 'text-[#f0c05a]' : 'text-cyan-300'
             }`}
           >
             {eyebrow}
           </div>
-          <h1 className="world-display-title text-2xl sm:text-4xl font-black text-white uppercase leading-tight drop-shadow">
+          <h1 className="world-display-title text-2xl sm:text-4xl font-bold text-white uppercase leading-tight drop-shadow">
             {title}
           </h1>
           <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed max-w-xl">
