@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getCurrentUser, getSiteSettings } from '@/lib/storage';
+import { getCurrentUser, getSiteSettings, DEFAULT_SITE_SETTINGS } from '@/lib/storage';
 import { GameSystem } from '@/lib/types';
 import {
   getActiveGameSystem,
@@ -36,7 +36,9 @@ interface WelcomeShowcaseModalProps {
 export function WelcomeShowcaseModal({ forceOpen = false, onCloseForce }: WelcomeShowcaseModalProps) {
   const [open, setOpen] = useState(false);
   const [selectedSystem, setSelectedSystem] = useState<GameSystem>('starcraft_tmg');
-  const [enabledGames, setEnabledGames] = useState(() => getEnabledGameSystems(getSiteSettings()));
+  const [enabledGames, setEnabledGames] = useState(() =>
+    getEnabledGameSystems(DEFAULT_SITE_SETTINGS)
+  );
 
   useEffect(() => {
     const settings = getSiteSettings();

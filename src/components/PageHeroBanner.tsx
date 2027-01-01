@@ -110,7 +110,7 @@ export function PageHeroBanner({
           >
             {eyebrow}
           </div>
-          <h1 className="world-display-title text-2xl sm:text-4xl font-bold text-white uppercase leading-tight drop-shadow">
+          <h1 className="world-display-title text-2xl sm:text-4xl font-bold text-white uppercase leading-tight [text-shadow:0_3px_14px_rgba(0,0,0,0.88)]">
             {title}
           </h1>
           <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed max-w-xl">

@@ -25,6 +25,7 @@ import {
   getCurrentUser,
   getActiveMatch,
   getSiteSettings,
+  DEFAULT_SITE_SETTINGS,
   isAdminUser,
   getEffectiveUserRole,
 } from '@/lib/storage';
@@ -44,7 +45,7 @@ export function Navbar() {
   const [hasByokKey, setHasByokKey] = useState(false);
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(null);
   const [activeMatch, setActiveMatch] = useState<MatchRoom | null>(null);
-  const [siteSettings, setSiteSettings] = useState<SiteFeatureFlags>(getSiteSettings());
+  const [siteSettings, setSiteSettings] = useState<SiteFeatureFlags>(DEFAULT_SITE_SETTINGS);
   const [activeGame, setActiveGame] = useState<GameSystem>('starcraft_tmg');
   const [visualMode, setVisualModeState] = useState<VisualMode>('immersive');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -110,7 +111,7 @@ export function Navbar() {
               <div className="leading-tight">
                 <div className="flex items-center space-x-1.5">
                   <span className="font-black tracking-wider text-[#eceae4] font-mono text-sm sm:text-base uppercase">
-                    TABLETOP<span className="text-[#d99b26]">COMMAND</span>
+                    TABLETOP <span className="text-[#d99b26]">COMMAND</span>
                   </span>
                   <span className="rounded-sm bg-[#d99b26] px-1.5 py-0.5 text-[9px] font-mono font-black uppercase tracking-widest text-[#101418] shadow-sm">
                     BETA

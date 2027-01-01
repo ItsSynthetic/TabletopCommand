@@ -26,6 +26,7 @@ import {
   setActiveMatchRoomCode,
   getCurrentUser,
   getSiteSettings,
+  DEFAULT_SITE_SETTINGS,
 } from '@/lib/storage';
 import {
   SAMPLE_W40K_ARMIES,
@@ -54,7 +55,9 @@ export default function HomePage() {
   const router = useRouter();
   const [selectedSystem, setSelectedSystem] = useState<GameSystem>('starcraft_tmg');
   const [visualMode, setVisualModeState] = useState<VisualMode>('immersive');
-  const [enabledGames, setEnabledGames] = useState(() => getEnabledGameSystems(getSiteSettings()));
+  const [enabledGames, setEnabledGames] = useState(() =>
+    getEnabledGameSystems(DEFAULT_SITE_SETTINGS)
+  );
   const [recentFilter, setRecentFilter] = useState<'active_game' | 'all'>('all');
   const [depthMode, setDepthMode] = useState<DepthMode>('guided');
   const [showWelcome, setShowWelcome] = useState(false);
@@ -285,7 +288,7 @@ export default function HomePage() {
             )}
 
             {/* Main World Display Title & Unified Command Dock */}
-            <div className="max-w-3xl space-y-4">
+            <div className="max-w-4xl space-y-4">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span
                   className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border font-mono text-[10px] font-bold uppercase tracking-[0.2em] ${
@@ -311,14 +314,14 @@ export default function HomePage() {
               </div>
 
               <h1
-                className={`world-display-title text-4xl sm:text-5xl lg:text-6xl uppercase text-white leading-[1.15] tracking-normal drop-shadow-[0_4px_20px_rgba(0,0,0,0.85)] ${
+                className={`world-display-title text-4xl sm:text-5xl lg:text-6xl uppercase text-white leading-[1.15] tracking-normal [text-shadow:0_4px_20px_rgba(0,0,0,0.88)] ${
                   is40k ? 'font-bold' : 'font-black'
                 }`}
               >
                 {activeGameDef.name}
               </h1>
 
-              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed pt-0.5">
+              <p className="text-sm sm:text-base text-slate-200 max-w-xl leading-relaxed pt-0.5 [text-shadow:0_1px_8px_rgba(0,0,0,0.85)]">
                 {activeGameDef.description}
               </p>
 

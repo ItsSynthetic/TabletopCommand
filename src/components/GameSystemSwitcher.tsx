@@ -9,7 +9,7 @@ import {
   getGameSystemDef,
   setActiveGameSystem,
 } from '@/lib/gameSystems';
-import { getCurrentUser, getSiteSettings } from '@/lib/storage';
+import { getCurrentUser, getSiteSettings, DEFAULT_SITE_SETTINGS } from '@/lib/storage';
 import {
   ChevronDown,
   Check,
@@ -38,7 +38,9 @@ export function GameSystemSwitcher({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [activeSystem, setActiveSystem] = useState<GameSystem>(value || 'starcraft_tmg');
-  const [enabledGames, setEnabledGames] = useState(() => getEnabledGameSystems(getSiteSettings()));
+  const [enabledGames, setEnabledGames] = useState(() =>
+    getEnabledGameSystems(DEFAULT_SITE_SETTINGS)
+  );
   const [isSignedIn, setIsSignedIn] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
